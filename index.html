@@ -151,6 +151,7 @@ const CAPS=[
   {A:{x:0,y:-0.07},B:{x:0,y:0.036},r:0.012,tag:'body',e:0.35},
   {A:{x:-0.022,y:0.05},B:{x:0.02,y:0.05},r:0.014,tag:'body',e:0.35},
   {A:{x:0,y:-0.045},B:{x:0,y:0.022},r:0.025,tag:'hand',e:0.12},
+  {A:{x:0.03,y:-0.008},B:{x:0.07,y:-0.028},r:0.021,tag:'hand',e:0.12},
 ];
 const CUPS=[
   {id:'big',name:'大皿',P:{x:-0.048,y:0.05},n:{x:-1,y:0},a:0.023,depth:0.006,back:0.018},
@@ -576,20 +577,41 @@ const spikeTip=new THREE.Mesh(new THREE.SphereGeometry(SPK_RT,10,8),wood); spike
 const collar=new THREE.Mesh(new THREE.CylinderGeometry(0.0105,0.0105,0.006,24),woodDark); collar.position.y=0.065; kenG.add(collar);
 const strHole=new THREE.Mesh(new THREE.CircleGeometry(0.0025,12),black); strHole.position.set(0,0.05,0.0142); kenG.add(strHole);
 
-// 手（マネキン風）
-const skin=new THREE.MeshStandardMaterial({color:0xf0cfb0,roughness:0.75});
+// 手（関節ごとに組み立てた、けん玉を握る右手）
+const skin=new THREE.MeshStandardMaterial({color:0xe7b593,roughness:0.62,emissive:0x2a0e04,emissiveIntensity:0.35});
+const nailMat=new THREE.MeshStandardMaterial({color:0xf2cdbb,roughness:0.3});
 const handG=new THREE.Group(); kenRoot.add(handG);
-[0.016,-0.001,-0.018,-0.034].forEach((y,i)=>{
-  const f=new THREE.Mesh(new THREE.TorusGeometry(0.0195-i*0.0006,0.0088-i*0.0006,10,22,Math.PI*1.45),skin);
-  f.rotation.x=Math.PI/2; f.rotation.z=-Math.PI*0.05; f.position.y=y; handG.add(f);
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+function seg(a,b,r,mat=skin,parent=handG){
+  const d=b.clone().sub(a), len=d.length();
+  const m=new THREE.Mesh(new THREE.CapsuleGeometry(r,len,6,14),mat);
+  m.position.copy(a).add(b).multiplyScalar(0.5);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());
+  parent.add(m); return m;
+}
+function blob(p,rx,ry,rz,mat=skin){const m=new THREE.Mesh(new THREE.SphereGeometry(1,28,20),mat);m.position.copy(p);m.scale.set(rx,ry,rz);handG.add(m);return m}
+// 指：付け根（拳の関節）から、柄の前→左→後ろへ巻きつく
+[[0.0175,0.0084,1],[0.0005,0.0088,1],[-0.0155,0.0083,0.97],[-0.0305,0.0072,0.9]].forEach(([y,r,k])=>{
+  const mcp=V(0.027*k,y,0.019*k), p1=V(-0.006,y-0.001,0.0195), p2=V(-0.0205,y-0.002,0.002), p3=V(-0.0115,y-0.0025,-0.0165);
+  seg(mcp,p1,r); seg(p1,p2,r*0.93); seg(p2,p3,r*0.84);
+  blob(mcp.clone().add(V(0.002,0,0.003)),r*1.18,r*1.12,r*1.12);   // 拳の関節のふくらみ
 });
-const palm=new THREE.Mesh(new THREE.CapsuleGeometry(0.02,0.045,6,14),skin); palm.position.set(0.014,-0.01,-0.02); palm.scale.set(1,1,0.8); handG.add(palm);
-const thumb=new THREE.Mesh(new THREE.CapsuleGeometry(0.0085,0.03,6,10),skin); thumb.position.set(0.006,0.028,0.016); thumb.rotation.z=1.1; handG.add(thumb);
+// 手の甲〜手のひら（柄の右側を包む）
+blob(V(0.046,-0.009,0.004),0.039,0.032,0.016).rotation.z=-0.32;
+blob(V(0.033,-0.022,0.016),0.018,0.016,0.012); // 小指側のふくらみ
+blob(V(0.038,0.006,0.02),0.017,0.019,0.012);   // 親指の付け根のふくらみ
+// 親指：人さし指の上にかぶさる
+const t0=V(0.041,0.004,0.018), t1=V(0.022,0.022,0.029), t2=V(0.005,0.028,0.029), t3=V(-0.01,0.025,0.022);
+seg(t0,t1,0.0105); seg(t1,t2,0.0094); seg(t2,t3,0.0085);
+const nail=new THREE.Mesh(new THREE.SphereGeometry(1,16,10),nailMat);
+nail.position.set(-0.004,0.03,0.028); nail.scale.set(0.0075,0.0035,0.0055); nail.rotation.z=-0.3; handG.add(nail);
+// 手首
+blob(V(0.07,-0.026,0.0),0.02,0.024,0.017).rotation.z=-0.5;
 
 // 腕（ちょっと長すぎる）
 const suit=new THREE.MeshStandardMaterial({color:0x5a5f70,roughness:0.85});
-let armMesh=null;
-const cuff=new THREE.Mesh(new THREE.CylinderGeometry(0.0225,0.0225,0.026,20,1,false),white); scene.add(cuff);
+let armMesh=null, foreMesh=null;
+const cuff=new THREE.Mesh(new THREE.CylinderGeometry(0.0235,0.0235,0.024,20,1,false),white); scene.add(cuff);
 const SHOULDER=new THREE.Vector3(0.62,-0.95,0.32);
 
 // 玉
@@ -693,12 +715,19 @@ function render(dt){
   stringMesh=new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(vA.clone(),vC.clone(),vB.clone()),24,0.00095,4,false),stringMat);
   scene.add(stringMesh);
   // 腕
-  tmp.set(0.028,-0.05,-0.012); kenRoot.localToWorld(tmp);
+  // 逆さに持つときは前腕をひねって、手首が右下に来るようにする
+  const flipT=Math.cos(P.th)<-0.15?Math.PI:0;
+  handG.rotation.y+=(flipT-handG.rotation.y)*Math.min(1,dt*12);
+  const sg=Math.cos(handG.rotation.y); CAPS[3].A.x=0.03*sg; CAPS[3].B.x=0.07*sg;
+  handG.updateMatrixWorld();
+  tmp.set(0.074,-0.032,0.0); handG.localToWorld(tmp);
   tmp2.copy(tmp).lerp(SHOULDER,0.45); tmp2.x+=0.14; tmp2.y-=0.02; tmp2.z+=0.04;
   const curve=new THREE.CatmullRomCurve3([tmp.clone(),tmp2.clone(),SHOULDER.clone()]);
-  if(armMesh){scene.remove(armMesh);armMesh.geometry.dispose()}
-  armMesh=new THREE.Mesh(new THREE.TubeGeometry(curve,24,0.019,12,false),suit); scene.add(armMesh);
-  const tan=curve.getTangent(0.05); cuff.position.copy(curve.getPoint(0.05)); cuff.quaternion.setFromUnitVectors(up,tan);
+  if(armMesh){scene.remove(armMesh);armMesh.geometry.dispose();scene.remove(foreMesh);foreMesh.geometry.dispose()}
+  const sub=(a,b)=>new THREE.CatmullRomCurve3(Array.from({length:9},(_,i)=>curve.getPoint(a+(b-a)*i/8)));
+  foreMesh=new THREE.Mesh(new THREE.TubeGeometry(sub(0,0.11),10,0.0185,14,false),skin); scene.add(foreMesh);
+  armMesh=new THREE.Mesh(new THREE.TubeGeometry(sub(0.1,1),24,0.022,14,false),suit); scene.add(armMesh);
+  const tan=curve.getTangent(0.1); cuff.position.copy(curve.getPoint(0.1)); cuff.quaternion.setFromUnitVectors(up,tan);
   // 審査員の目が玉を追う
   for(const {e,p,br} of eyes){
     e.getWorldPosition(tmp); tmp2.set(ball.x,ball.y,0).sub(tmp).normalize();
