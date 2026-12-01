@@ -41,6 +41,7 @@ body{background:#f3c99a;color:var(--ink);font:15px/1.5 "Zen Kaku Gothic New",sys
 .meter #kneeBar{background:var(--ink)}
 .modes{display:flex;gap:6px;pointer-events:auto;flex-wrap:wrap;justify-content:flex-end}
 .modes button,.pad button,.intro button{font:700 14px "Zen Kaku Gothic New",sans-serif;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:7px 11px;cursor:pointer;min-height:40px}
+.hint{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:12.5px;max-width:300px;text-align:right}
 .modes button.on{background:var(--ink);color:#fbefdc}
 .modes kbd{font:500 11px system-ui;opacity:.6;margin-right:4px}
 .modes button.on kbd{opacity:.8}
@@ -102,6 +103,7 @@ body{background:#f3c99a;color:var(--ink);font:15px/1.5 "Zen Kaku Gothic New",sys
     <button data-m="2"><kbd>3</kbd>小皿</button>
     <button data-m="3"><kbd>4</kbd>中皿</button>
   </div>
+  <div class="hint" id="hint"></div>
 </div>
 
 <div id="sub" class="sub"></div>
@@ -142,7 +144,7 @@ const TAU=Math.PI*2, clamp=(v,a,b)=>v<a?a:v>b?b:v, sm=t=>t*t*(3-2*t);
 const wrap=a=>((a+Math.PI)%TAU+TAU)%TAU-Math.PI;
 const G=9.81, R=0.03, M=0.07, I=0.4*M*R*R, L=0.34;
 const HOLE_R=0.0085, HOLE_D=0.024, U_SEAT=R-HOLE_D;
-const E_WOOD=0.42, E_CUP=0.2, MU=0.45, SUB=1/1000;
+const E_WOOD=0.42, E_CUP=0.1, MU=0.45, SUB=1/1000;
 const SPK_B={x:0,y:0.064}, SPK_T={x:0,y:0.12}, SPK_RB=0.009, SPK_RT=0.0015;
 const ANCHOR={x:0,y:0.05};
 const CAPS=[
@@ -199,6 +201,11 @@ function hit(nx,ny,pen,cx,cy,e,mu,tag){
   const mf=mu*jn; jt=clamp(jt,-mf,mf);
   b.vx+=(jn*nx+jt*tx)/M; b.vy+=(jn*ny+jt*ty)/M;
   b.w+=(rx*jt*ty-ry*jt*tx)/I;
+  // 皿は木のくぼみで玉の勢いを吸う（受け止めやすさ）
+  if(ee>0&&tag!=='body'&&tag!=='spike'&&tag!=='hand'){
+    const qx=b.vx-kv.x, qy=b.vy-kv.y, qn=qx*nx+qy*ny;
+    b.vx=kv.x+nx*qn+(qx-nx*qn)*0.45; b.vy=kv.y+ny*qn+(qy-ny*qn)*0.45; b.w*=0.45;
+  }
 }
 function capsule(A,B,ra,rb,tag,e){
   const abx=B.x-A.x, aby=B.y-A.y;
@@ -328,6 +335,9 @@ function freeStep(dt){
   }
   stringC();
   const A=toW(ANCHOR);
+  if(b.ghost&&taut&&b.y<A.y-0.1){ // ぶら下がり中は手で揺れを少し止める
+    const kv=velAt(A.x,A.y), k=Math.min(1,3*dt); b.vx+=(kv.x-b.vx)*k; b.w*=1-k;
+  }
   if(b.ghost){
     if(b.y>A.y-0.05){PROBE=true;probeHit=false;THR=-0.004;collideAll();PROBE=false;THR=0;if(!probeHit)b.ghost=false}
   }else if(b.y<A.y-0.14&&taut){b.ghost=true;onFell()}
@@ -629,14 +639,16 @@ window.addEventListener('pointermove',e=>{
 stage.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse')touchLast={id:e.pointerId,x:e.clientX,y:e.clientY}});
 window.addEventListener('pointerup',e=>{if(touchLast&&e.pointerId===touchLast.id)touchLast=null});
 window.addEventListener('wheel',e=>{ken.tiltT=clamp(ken.tiltT-e.deltaY*0.0012,-1.05,1.05)},{passive:true});
+const HINTS=['コツ：ゲージが真ん中を少し越えたら離す。穴が下を向いていれば刺さる。','コツ：Rで玉の揺れを止める → スペースを約0.6秒（ゲージ真ん中）押して離す → 手は動かさず待つ。','コツ：大皿と同じ。Rで揺れを止め、ゲージ真ん中で離して、じっと待つ。','コツ：ゲージ最大まで長押し。中皿は高いところにある。'];
 function setMode(i){
+  document.getElementById('hint').textContent=HINTS[i];
   ken.mode=i; ken.modeTarget=ken.modeAng+wrap(MODES[i].ang-ken.modeAng); ken.tiltT=0;
   document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on',+b.dataset.m===i));
 }
 document.querySelectorAll('#modes button').forEach(b=>b.addEventListener('click',e=>{setMode(+b.dataset.m);b.blur()}));
-const kneeAmp=()=>0.12+0.14*Math.min(1,knee.ct/0.9);
+const kneeAmp=()=>Math.min(ken.mode===1||ken.mode===2?0.225:0.26,0.12+0.14*Math.min(1,knee.ct/0.9));
 const kneeDown=()=>{if(!knee.charging){knee.charging=true;knee.ct=0;knee.pullT=-1}};
-const kneeUp=()=>{if(knee.charging){knee.charging=false;knee.amp=kneeAmp();knee.drift=(Math.random()*2-1)*0.07*knee.amp;knee.from=knee.off;knee.pullT=0}};
+const kneeUp=()=>{if(knee.charging){knee.charging=false;knee.amp=kneeAmp();knee.drift=(Math.random()*2-1)*0.045*knee.amp;knee.from=knee.off;knee.pullT=0}};
 window.addEventListener('keydown',e=>{
   if(e.repeat&&e.code==='Space'){e.preventDefault();return}
   const k=e.key.toLowerCase();
