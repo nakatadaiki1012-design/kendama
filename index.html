@@ -1,0 +1,741 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>無表情けん玉</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700&family=Zen+Old+Mincho:wght@600;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a deadpan art-house game, quiet and slightly wrong
+   IDEA a tatami stage at dusk where a lone noodle arm performs kendama for a buried stone judge
+   PICTURE the full-screen 3D scene: wooden ken, red ball on a real string, the arm, the judge and audience
+   COLOUR apricot dusk sky, tatami green, lacquer red ball, ink brown text on pale paper chips
+   TYPE Zen Old Mincho for title, narration and verdicts + Zen Kaku Gothic New for UI
+   LAYOUT full-bleed canvas; missions top-left, meter and grips top-right, subtitle bottom centre; phones add a touch row */
+:root{color-scheme:light;--ink:#2b2118;--paper:rgba(255,248,236,.82);--red:#c8281e;--line:rgba(43,33,24,.18)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:#f3c99a;color:var(--ink);font:15px/1.5 "Zen Kaku Gothic New",system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+#stage{position:fixed;inset:0;background:linear-gradient(#e99a6e 0%,#f4c595 40%,#f8e4c3 68%,#f8e4c3 100%);touch-action:none;cursor:none}
+#stage canvas{display:block}
+.hud{position:fixed;z-index:2;pointer-events:none}
+.tl{top:calc(12px + env(safe-area-inset-top,0px));left:max(16px,env(safe-area-inset-left,0px));width:min(300px,46vw)}
+.tr{top:calc(12px + env(safe-area-inset-top,0px));right:max(16px,env(safe-area-inset-right,0px));display:grid;justify-items:end;gap:8px}
+.logo{font:900 26px/1.05 "Zen Old Mincho",serif;letter-spacing:.02em}
+.logo small{display:block;font:500 12px/1.4 "Zen Kaku Gothic New",sans-serif;opacity:.7;margin-top:4px;letter-spacing:0}
+#missions{list-style:none;margin:10px 0 0;padding:8px 10px;background:var(--paper);border:1px solid var(--line);border-radius:10px;font-size:13px}
+#missions li{display:grid;grid-template-columns:18px 1fr;gap:4px;padding:2px 0;opacity:.55}
+#missions li.now{opacity:1;font-weight:700}
+#missions li.ok{opacity:.8}
+#missions li.ok .t{text-decoration:line-through;text-decoration-color:var(--red)}
+#missions .c{color:var(--red);font-weight:700}
+.seq b{font-weight:500;opacity:.45}
+.seq b.on{opacity:1;color:var(--red);font-weight:700}
+.meter{display:flex;align-items:center;gap:8px;background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:13px}
+.meter i{display:block;width:110px;height:8px;border-radius:9px;background:rgba(43,33,24,.12);overflow:hidden}
+.meter b{display:block;height:100%;width:0;background:linear-gradient(90deg,#8a7b66,var(--red));border-radius:9px}
+.meter .kg{background:linear-gradient(90deg,rgba(43,33,24,.1) 0 55%,rgba(43,33,24,.22) 55% 85%,rgba(200,40,30,.25) 85%)}
+.meter #kneeBar{background:var(--ink)}
+.modes{display:flex;gap:6px;pointer-events:auto;flex-wrap:wrap;justify-content:flex-end}
+.modes button,.pad button,.intro button{font:700 14px "Zen Kaku Gothic New",sans-serif;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:7px 11px;cursor:pointer;min-height:40px}
+.modes button.on{background:var(--ink);color:#fbefdc}
+.modes kbd{font:500 11px system-ui;opacity:.6;margin-right:4px}
+.modes button.on kbd{opacity:.8}
+.sub{position:fixed;z-index:2;left:50%;transform:translateX(-50%);bottom:calc(64px + env(safe-area-inset-bottom,0px));width:min(680px,calc(100% - 32px));text-align:center;font:600 clamp(17px,2.4vw,22px)/1.5 "Zen Old Mincho",serif;color:#24180f;text-shadow:0 0 6px #fbecd3,0 0 2px #fbecd3;pointer-events:none;transition:opacity .6s;opacity:0}
+.sub.show{opacity:1}
+.help{position:fixed;z-index:2;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));width:max-content;max-width:calc(100% - 32px);background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:12.5px;pointer-events:none;text-align:center}
+.help b{color:var(--red)}
+.toast{position:fixed;z-index:3;left:50%;top:calc(17% + env(safe-area-inset-top,0px));transform:translate(-50%,-50%) scale(.96);text-align:center;pointer-events:none;opacity:0;transition:opacity .35s,transform .6s}
+.toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.toast .big{font:900 clamp(40px,7vw,76px)/1 "Zen Old Mincho",serif;color:var(--red);text-shadow:0 2px 0 #fbecd3,0 0 18px rgba(251,236,211,.9)}
+.toast .small{font:600 16px "Zen Old Mincho",serif;margin-top:8px;text-shadow:0 0 6px #fbecd3}
+.pad{position:fixed;z-index:2;left:0;right:0;bottom:calc(12px + env(safe-area-inset-bottom,0px));display:none;justify-content:center;gap:10px;padding-inline:16px}
+.pad button{min-width:64px;min-height:52px;font-size:18px;touch-action:none}
+.pad #knee{min-width:120px;background:var(--ink);color:#fbefdc}
+.pad button.down{transform:translateY(2px);filter:brightness(.92)}
+.intro{position:fixed;z-index:5;inset:0;display:grid;place-items:center;background:rgba(244,214,170,.55);backdrop-filter:blur(2px);padding:16px}
+.intro .card{background:#fbf1e1;border:1px solid var(--line);border-radius:16px;padding:26px 26px 22px;width:min(460px,100%);box-shadow:0 10px 30px rgba(80,40,10,.18)}
+.intro h1{font:900 clamp(34px,7vw,46px)/1.05 "Zen Old Mincho",serif;margin:0 0 10px}
+.intro p{margin:0 0 14px;font-size:15px}
+.intro ul{margin:0 0 18px;padding:0;list-style:none;display:grid;gap:5px;font-size:14px}
+.intro li{display:grid;grid-template-columns:112px 1fr;gap:8px}
+.intro li span:first-child{font-weight:700}
+.intro button{width:100%;background:var(--ink);color:#fbefdc;font-size:17px;padding:12px}
+.intro .tip{font-size:13px;opacity:.75;margin-top:12px}
+.intro ul.touch-only{display:none}
+@media (pointer:coarse){
+ .pad{display:flex}
+ .help{display:none}
+ #stage{cursor:auto}
+ .sub{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+ .desk-only{display:none}
+ .intro ul.touch-only{display:grid}
+ .intro ul.desk-only{display:none}
+}
+@media (max-width:600px){
+ .logo{font-size:20px}
+ .logo small{display:none}
+ #missions{font-size:12px;padding:6px 8px}
+ .meter i{width:70px}
+ .modes button{padding:5px 8px;font-size:13px;min-height:36px}
+ .modes kbd{display:none}
+}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+
+<div class="hud tl">
+  <div class="logo">無表情けん玉<small>審査員は、まばたきをしない。</small></div>
+  <ol id="missions"></ol>
+</div>
+
+<div class="hud tr">
+  <div class="meter"><span>雑念</span><i><b id="nerv"></b></i></div>
+  <div class="meter"><span>ひざ</span><i class="kg"><b id="kneeBar"></b></i></div>
+  <div class="modes" id="modes">
+    <button data-m="0"><kbd>1</kbd>けん</button>
+    <button data-m="1"><kbd>2</kbd>大皿</button>
+    <button data-m="2"><kbd>3</kbd>小皿</button>
+    <button data-m="3"><kbd>4</kbd>中皿</button>
+  </div>
+</div>
+
+<div id="sub" class="sub"></div>
+<div class="help"><b>マウス</b> 手を動かす　<b>スペース</b> 長押し→離すで「ひざ」　<b>A / D・ホイール</b> 傾ける　<b>S</b> まっすぐ　<b>R</b> 玉を戻す</div>
+<div class="pad" id="pad">
+  <button id="tl" aria-label="左に傾ける">↺</button>
+  <button id="knee">ひざ</button>
+  <button id="tr2" aria-label="右に傾ける">↻</button>
+</div>
+
+<div id="toast" class="toast"><div class="big" id="toastBig"></div><div class="small" id="toastSmall"></div></div>
+
+<div class="intro" id="intro">
+  <div class="card">
+    <h1>無表情けん玉</h1>
+    <p>夕暮れの畳の上。あなたの腕は少し長い。<br>審査員と観客が、静かに見ている。</p>
+    <ul class="desk-only">
+      <li><span>マウス</span><span>手を動かす（玉は本物っぽく揺れる）</span></li>
+      <li><span>スペース</span><span>長押しでしゃがみ、離すと「ひざ」で引き上げ。長いほど高く飛ぶ（皿は中くらい、けんは最大）</span></li>
+      <li><span>A / D・ホイール</span><span>けん玉を傾けてバランス</span></li>
+      <li><span>1〜4</span><span>持ち方：けん／大皿／小皿／中皿</span></li>
+    </ul>
+    <ul class="touch-only">
+      <li><span>画面をなぞる</span><span>手を動かす</span></li>
+      <li><span>ひざ</span><span>押して、離すと引き上げ。長押しほど高く</span></li>
+      <li><span>↺ ↻</span><span>押している間、傾く</span></li>
+    </ul>
+    <button id="start">はじめる</button>
+    <div class="tip">コツ：玉が落ちてくる瞬間、手を少し下げて受け止める。けんは、玉の穴が真下を向いているときだけ入る。</div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"></script>
+<script>
+{
+/* ================= 定数（単位はメートル・秒） ================= */
+const TAU=Math.PI*2, clamp=(v,a,b)=>v<a?a:v>b?b:v, sm=t=>t*t*(3-2*t);
+const wrap=a=>((a+Math.PI)%TAU+TAU)%TAU-Math.PI;
+const G=9.81, R=0.03, M=0.07, I=0.4*M*R*R, L=0.34;
+const HOLE_R=0.0085, HOLE_D=0.024, U_SEAT=R-HOLE_D;
+const E_WOOD=0.42, E_CUP=0.2, MU=0.45, SUB=1/1000;
+const SPK_B={x:0,y:0.064}, SPK_T={x:0,y:0.12}, SPK_RB=0.009, SPK_RT=0.0015;
+const ANCHOR={x:0,y:0.05};
+const CAPS=[
+  {A:{x:0,y:-0.07},B:{x:0,y:0.036},r:0.012,tag:'body',e:0.35},
+  {A:{x:-0.022,y:0.05},B:{x:0.02,y:0.05},r:0.014,tag:'body',e:0.35},
+  {A:{x:0,y:-0.045},B:{x:0,y:0.022},r:0.025,tag:'hand',e:0.12},
+];
+const CUPS=[
+  {id:'big',name:'大皿',P:{x:-0.048,y:0.05},n:{x:-1,y:0},a:0.023,depth:0.006,back:0.018},
+  {id:'small',name:'小皿',P:{x:0.044,y:0.05},n:{x:1,y:0},a:0.020,depth:0.0055,back:0.016},
+  {id:'base',name:'中皿',P:{x:0,y:-0.085},n:{x:0,y:-1},a:0.017,depth:0.004,back:0.016},
+];
+CUPS.forEach(c=>c.Rc=(c.a*c.a+c.depth*c.depth)/(2*c.depth));
+const MODES=[{name:'けん',ang:0},{name:'大皿',ang:-Math.PI/2},{name:'小皿',ang:Math.PI/2},{name:'中皿',ang:Math.PI}];
+
+/* ================= 状態 ================= */
+const ball={x:0,y:0,vx:0,vy:0,phi:0,w:0,state:'free',u:0,ghost:true};
+const hand={x:0,y:0.14,vx:0,vy:0};
+const input={tx:0,ty:0.14,left:false,right:false};
+const ken={mode:0,modeAng:0,modeTarget:0,tilt:0,tiltT:0,sway:0,swayV:0,z:-0.075};
+const P={hx:0,hy:0.14,th:0,c:1,s:0,vx:0,vy:0,om:0};
+const knee={charging:false,ct:0,pullT:-1,amp:0,from:0,off:0,offx:0,drift:0};
+let simT=0, nerv=0, running=false;
+let PROBE=false, probeHit=false, THR=0, taut=false;
+let impactMax=0, impactTag='', jerkMax=0;
+const lastTouch={};
+
+function resetBall(){
+  const ax=P.hx-P.s*ANCHOR.y, ay=P.hy+P.c*ANCHOR.y;
+  Object.assign(ball,{x:ax,y:ay-L-R,vx:0,vy:0,phi:0,w:0,state:'free',u:0,ghost:true});
+}
+
+/* ================= 座標ヘルパー ================= */
+const toW=p=>({x:P.hx+P.c*p.x-P.s*p.y,y:P.hy+P.s*p.x+P.c*p.y});
+const dirW=d=>({x:P.c*d.x-P.s*d.y,y:P.s*d.x+P.c*d.y});
+const velAt=(x,y)=>({x:P.vx-P.om*(y-P.hy),y:P.vy+P.om*(x-P.hx)});
+
+/* ================= 接触（インパルス法・摩擦つき） ================= */
+function hit(nx,ny,pen,cx,cy,e,mu,tag){
+  if(PROBE){probeHit=true;return}
+  const b=ball;
+  b.x+=nx*pen; b.y+=ny*pen;
+  const rx=-nx*R, ry=-ny*R;
+  const kv=velAt(cx,cy);
+  const relx=b.vx-b.w*ry-kv.x, rely=b.vy+b.w*rx-kv.y;
+  const vn=relx*nx+rely*ny;
+  lastTouch[tag]=simT;
+  if(vn>=0)return;
+  if(-vn>impactMax){impactMax=-vn;impactTag=tag}
+  const ee=vn<-0.15?e:0;
+  const jn=-(1+ee)*vn*M;
+  const tx=-ny, ty=nx, vt=relx*tx+rely*ty;
+  let jt=-vt/(1/M+R*R/I);
+  const mf=mu*jn; jt=clamp(jt,-mf,mf);
+  b.vx+=(jn*nx+jt*tx)/M; b.vy+=(jn*ny+jt*ty)/M;
+  b.w+=(rx*jt*ty-ry*jt*tx)/I;
+}
+function capsule(A,B,ra,rb,tag,e){
+  const abx=B.x-A.x, aby=B.y-A.y;
+  const t=clamp(((ball.x-A.x)*abx+(ball.y-A.y)*aby)/(abx*abx+aby*aby),0,1);
+  const qx=A.x+abx*t, qy=A.y+aby*t, r=ra+(rb-ra)*t;
+  const dx=ball.x-qx, dy=ball.y-qy, d=Math.hypot(dx,dy);
+  const pen=R+r-d;
+  if(pen>THR&&d>1e-7)hit(dx/d,dy/d,pen,qx+dx/d*r,qy+dy/d*r,e,MU,tag);
+}
+function cup(c){
+  const Pw=toW(c.P), n=dirW(c.n), tx=-n.y, ty=n.x;
+  const dx=ball.x-Pw.x, dy=ball.y-Pw.y;
+  const h=dx*n.x+dy*n.y, lat=dx*tx+dy*ty;
+  if(h>0){
+    const off=c.Rc-c.depth, cbx=Pw.x+n.x*off, cby=Pw.y+n.y*off;
+    const ex=ball.x-cbx, ey=ball.y-cby, el=Math.hypot(ex,ey);
+    if(el<c.Rc&&el>1e-7){
+      const pen=el-(c.Rc-R);
+      if(pen>THR){
+        const ux=ex/el, uy=ey/el, cpx=cbx+ux*c.Rc, cpy=cby+uy*c.Rc;
+        if((cpx-Pw.x)*n.x+(cpy-Pw.y)*n.y<0.0005)hit(-ux,-uy,pen,cpx,cpy,E_CUP,MU,c.id);
+      }
+    }
+    for(const sg of [-1,1]){
+      const qx=Pw.x+tx*sg*c.a, qy=Pw.y+ty*sg*c.a;
+      const ddx=ball.x-qx, ddy=ball.y-qy, d=Math.hypot(ddx,ddy), pen=R+0.002-d;
+      if(pen>THR&&d>1e-7)hit(ddx/d,ddy/d,pen,qx,qy,E_CUP,MU,c.id);
+    }
+  }else{
+    const hc=clamp(h,-(c.depth+c.back),0), lc=clamp(lat,-c.a,c.a);
+    const qx=Pw.x+n.x*hc+tx*lc, qy=Pw.y+n.y*hc+ty*lc;
+    const ddx=ball.x-qx, ddy=ball.y-qy, d=Math.hypot(ddx,ddy), pen=R-d;
+    if(pen>THR&&d>1e-7)hit(ddx/d,ddy/d,pen,qx,qy,E_WOOD*0.8,MU,'body');
+  }
+}
+function collideAll(){
+  for(const c of CAPS)capsule(toW(c.A),toW(c.B),c.r,c.r,c.tag,c.e);
+  capsule(toW(SPK_B),toW(SPK_T),SPK_RB,SPK_RT,'spike',E_WOOD);
+  for(const c of CUPS)cup(c);
+}
+
+/* ================= 糸（伸びないロープ） ================= */
+function stringC(){
+  const A=toW(ANCHOR), sp=Math.sin(ball.phi), cp=Math.cos(ball.phi);
+  const rx=-R*sp, ry=R*cp;
+  const dx=ball.x+rx-A.x, dy=ball.y+ry-A.y, d=Math.hypot(dx,dy);
+  taut=d>L-0.004;
+  if(d<=L)return;
+  const nx=dx/d, ny=dy/d;
+  ball.x-=nx*(d-L); ball.y-=ny*(d-L);
+  const kv=velAt(A.x,A.y);
+  const vrel=(ball.vx-ball.w*ry-kv.x)*nx+(ball.vy+ball.w*rx-kv.y)*ny;
+  if(vrel<=0)return;
+  if(vrel>jerkMax)jerkMax=vrel;
+  const rn=rx*ny-ry*nx, k=1/M+rn*rn/I;
+  const J=-(1+(vrel>0.3?0.12:0))*vrel/k;
+  ball.vx+=J*nx/M; ball.vy+=J*ny/M; ball.w+=J*rn/I;
+}
+
+/* ================= けん（穴に入る判定と、刺さった後） ================= */
+function tryCapture(){
+  const b=ball, T=toW(SPK_T), s=dirW({x:0,y:1});
+  const hx=Math.sin(b.phi), hy=-Math.cos(b.phi);
+  const dx=T.x-b.x, dy=T.y-b.y;
+  const a=dx*hx+dy*hy, rad=Math.abs(dx*hy-dy*hx);
+  if(a<U_SEAT+0.002||a>R+0.003||rad>HOLE_R+0.004)return false;
+  if(-(hx*s.x+hy*s.y)<0.88)return false;
+  const kv=velAt(T.x,T.y), vr=(b.vx-kv.x)*s.x+(b.vy-kv.y)*s.y;
+  if(vr>0.05)return false;
+  b.state='spike'; b.u=Math.max(U_SEAT,a);
+  b.x=T.x+s.x*b.u; b.y=T.y+s.y*b.u;
+  const tv=velAt(b.x,b.y); b.vx=tv.x+s.x*vr; b.vy=tv.y+s.y*vr;
+  b.phi=P.th+TAU*Math.round((b.phi-P.th)/TAU);
+  sfx.knock(0.5,0.75);
+  return true;
+}
+function spikeStep(dt){
+  const b=ball, T=toW(SPK_T), s=dirW({x:0,y:1});
+  const px=b.x+b.vx*dt, py=b.y+(b.vy-G*dt)*dt;
+  let u=(px-T.x)*s.x+(py-T.y)*s.y;
+  u=b.u+(u-b.u)*0.97;
+  if(u<U_SEAT){if((b.u-u)/dt>0.25)sfx.knock(0.6,0.55);u=U_SEAT}
+  const nx=T.x+s.x*u, ny=T.y+s.y*u;
+  b.vx=(nx-b.x)/dt; b.vy=(ny-b.y)/dt; b.x=nx; b.y=ny; b.u=u;
+  b.w=P.om; b.phi=P.th+TAU*Math.round((b.phi-P.th)/TAU);
+  if(u>R+0.006)b.state='free';
+}
+
+/* ================= 1ステップ（1ミリ秒） ================= */
+function kenStep(dt){
+  // ひざ（ためて、離すと引き上げ）
+  if(knee.charging){knee.ct+=dt;knee.off=-0.035*Math.min(1,knee.ct/0.18)}
+  else if(knee.pullT>=0){
+    knee.pullT+=dt; const t=knee.pullT;
+    if(t<0.09){knee.off=knee.from+(knee.amp-knee.from)*sm(t/0.09);knee.offx=knee.drift*sm(t/0.09)}
+    else if(t<0.5){const k=sm((t-0.09)/0.41);knee.off=knee.amp*(1-k);knee.offx=knee.drift*(1-k)}
+    else{knee.off=0;knee.offx=0;knee.pullT=-1}
+  }
+  // 手はバネのように目標を追う（腕の重さ）
+  const W=46, Z=0.9, tx=input.tx+knee.offx, ty=input.ty+knee.off;
+  const ax=W*W*(tx-hand.x)-2*Z*W*hand.vx, ay=W*W*(ty-hand.y)-2*Z*W*hand.vy;
+  hand.vx+=ax*dt; hand.vy+=ay*dt; hand.x+=hand.vx*dt; hand.y+=hand.vy*dt;
+  // 手のふるえ（雑念で大きくなる）
+  const A=0.0006+nerv*0.0032, t=simT;
+  const trx=A*(Math.sin(t*33.3+1.3)*0.6+Math.sin(t*54.1+0.2)*0.4);
+  const tryy=A*(Math.sin(t*29.7+2.1)*0.6+Math.sin(t*47.9+4.0)*0.4);
+  const tra=(0.003+nerv*0.022)*(Math.sin(t*24.3+0.7)*0.7+Math.sin(t*41.1+2.9)*0.3);
+  // 持ち方と傾き
+  ken.modeAng+=(ken.modeTarget-ken.modeAng)*Math.min(1,dt*9);
+  ken.tilt+=(ken.tiltT-ken.tilt)*Math.min(1,dt*14);
+  // 手首のしなり：手の加速と重力でけん玉が少しぐらつく
+  const base=ken.modeAng+ken.tilt+ken.sway, rx=-Math.sin(base), ry=Math.cos(base);
+  const tq=clamp(-(rx*(ay+G)-ry*ax)*0.4,-22,22);
+  ken.swayV+=(tq-220*ken.sway-9*ken.swayV)*dt; ken.sway+=ken.swayV*dt;
+  const th=base+tra, hx=hand.x+trx, hy=hand.y+tryy;
+  P.vx=(hx-P.hx)/dt; P.vy=(hy-P.hy)/dt; P.om=(th-P.th)/dt;
+  P.hx=hx; P.hy=hy; P.th=th; P.c=Math.cos(th); P.s=Math.sin(th);
+}
+function freeStep(dt){
+  const b=ball;
+  b.vy-=G*dt;
+  const dr=1-0.04*dt; b.vx*=dr; b.vy*=dr; b.w*=1-0.25*dt;
+  b.x+=b.vx*dt; b.y+=b.vy*dt; b.phi+=b.w*dt;
+  if(!b.ghost){
+    if(tryCapture())return;
+    collideAll(); collideAll();
+  }
+  stringC();
+  const A=toW(ANCHOR);
+  if(b.ghost){
+    if(b.y>A.y-0.05){PROBE=true;probeHit=false;THR=-0.004;collideAll();PROBE=false;THR=0;if(!probeHit)b.ghost=false}
+  }else if(b.y<A.y-0.14&&taut){b.ghost=true;onFell()}
+}
+function step(dt){
+  simT+=dt; kenStep(dt);
+  if(ball.state==='spike')spikeStep(dt); else freeStep(dt);
+}
+
+/* ================= 音（WebAudioで合成） ================= */
+const sfx=(()=>{
+  let ac=null, noise=null, lastK=0;
+  const init=()=>{
+    if(ac)return; try{ac=new (window.AudioContext||window.webkitAudioContext)()}catch(e){return}
+    noise=ac.createBuffer(1,ac.sampleRate*0.5,ac.sampleRate);
+    const d=noise.getChannelData(0); for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+  };
+  const env=(g,t,a,dec)=>{g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(a,t+0.003);g.gain.exponentialRampToValueAtTime(0.0001,t+dec)};
+  const knock=(vol,pitch,when=0)=>{
+    if(!ac)return; const t=ac.currentTime+when;
+    if(when===0){if(t-lastK<0.03)return;lastK=t}
+    const o=ac.createOscillator(), g=ac.createGain();
+    o.type='sine'; o.frequency.setValueAtTime(1400*pitch,t); o.frequency.exponentialRampToValueAtTime(700*pitch,t+0.05);
+    env(g,t,0.35*vol,0.07); o.connect(g).connect(ac.destination); o.start(t); o.stop(t+0.09);
+    const s=ac.createBufferSource(), f=ac.createBiquadFilter(), g2=ac.createGain();
+    s.buffer=noise; f.type='bandpass'; f.frequency.value=2600*pitch; f.Q.value=6;
+    env(g2,t,0.5*vol,0.035); s.connect(f).connect(g2).connect(ac.destination); s.start(t); s.stop(t+0.05);
+  };
+  const clap=(n=7,spread=1.6)=>{
+    if(!ac)return;
+    for(let i=0;i<n;i++){
+      const t=ac.currentTime+0.15+Math.random()*spread;
+      const s=ac.createBufferSource(), f=ac.createBiquadFilter(), g=ac.createGain();
+      s.buffer=noise; f.type='bandpass'; f.frequency.value=1100+Math.random()*500; f.Q.value=1.2;
+      env(g,t,0.32,0.06); s.connect(f).connect(g).connect(ac.destination); s.start(t); s.stop(t+0.08);
+    }
+  };
+  const gong=()=>{
+    if(!ac)return; const t=ac.currentTime;
+    [[98,0.35],[196.5,0.18],[263,0.12],[391,0.06]].forEach(([fr,a])=>{
+      const o=ac.createOscillator(), g=ac.createGain(); o.frequency.value=fr;
+      g.gain.setValueAtTime(0.0001,t); g.gain.exponentialRampToValueAtTime(a,t+0.02); g.gain.exponentialRampToValueAtTime(0.0001,t+4);
+      o.connect(g).connect(ac.destination); o.start(t); o.stop(t+4.1);
+    });
+  };
+  const tick=vol=>{
+    if(!ac)return; const t=ac.currentTime;
+    const s=ac.createBufferSource(), f=ac.createBiquadFilter(), g=ac.createGain();
+    s.buffer=noise; f.type='highpass'; f.frequency.value=3000; env(g,t,0.12*vol,0.025);
+    s.connect(f).connect(g).connect(ac.destination); s.start(t); s.stop(t+0.04);
+  };
+  return {init,knock,clap,gong,tick};
+})();
+
+/* ================= ナレーション・ミッション ================= */
+const subEl=document.getElementById('sub');
+let subTimer=0, lastSay=0, idleNext=14;
+function say(text,dur=3.6){subEl.textContent=text;subEl.classList.add('show');subTimer=dur;lastSay=simT}
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const LINES={
+  big:['大皿に乗った。観客は特に何も思っていない。','大皿。木と木が、静かに合意した。','乗った。審査員の眉が0.3ミリ動いた気がする。'],
+  small:['小皿に乗った。小さいことは、良いことだ。','小皿。誰も拍手の準備をしていなかった。'],
+  base:['中皿に乗った。中くらいの達成感。','中皿。その位置に皿があったことを、今知った人もいる。'],
+  spike:['けんに入った。宇宙の穴がひとつ埋まった。','刺さった。審査員は表情を変えない。変えられないのかもしれない。','入った。誰も驚かない。あなただけが少し驚いている。'],
+  fail:['玉は皿を拒んだ。','跳ねた。木と木の会話は短かった。','重力は今日も平常運転だ。','落ちた。観客の一人が昼ごはんのことを考えている。'],
+  spikeFail:['穴の向きが違った。玉にも都合がある。','けん先は、穴ではない場所を突いた。'],
+  idle:['玉は、ただぶら下がっている。','審査員は、まばたきをしない。','風はない。あなたの手だけが揺れている。','けん玉は約200年前からある。この腕は今日からある。','観客の一人が、そっと正座を崩した。'],
+  jerk:['糸が張った。宇宙も少し張った。','ピン、という音がした気がする。'],
+  hand:['手に当たった。手は何も言わない。','コツン。腕が少し伸びた気がする。'],
+  nerv:['雑念が指先まで来ている。','「失敗したらどうしよう」と手が考えている。'],
+};
+const MISSIONS=[
+  {id:'big',t:'大皿にのせる'},
+  {id:'small',t:'小皿にのせる'},
+  {id:'base',t:'中皿にのせる'},
+  {id:'spike',t:'とめけん（けんに刺す）'},
+  {id:'balance',t:'大皿のまま5秒、無になる'},
+  {id:'world',t:'日本一周'},
+];
+const SEQ=['small','big','base','spike'], SEQN={small:'小',big:'大',base:'中',spike:'けん'};
+let done=new Set(), seqI=0, allDone=false, lastFail=-9, lastLand=-9, lastJerkSay=-99, nervSaid=false;
+const counts={big:0,small:0,base:0,spike:0};
+function renderMissions(){
+  const now=MISSIONS.find(m=>!done.has(m.id));
+  document.getElementById('missions').innerHTML=MISSIONS.map(m=>{
+    let t=m.t;
+    if(m.id==='world')t+='　<span class="seq">'+SEQ.map((s,i)=>`<b class="${i<seqI?'on':''}">${SEQN[s]}</b>`).join('→')+'</span>';
+    if(counts[m.id])t+=`<span style="opacity:.6">　×${counts[m.id]}</span>`;
+    return `<li class="${done.has(m.id)?'ok':''} ${m===now?'now':''}"><span class="c">${done.has(m.id)?'✓':m===now?'▸':''}</span><span class="t">${t}</span></li>`;
+  }).join('');
+}
+const toastEl=document.getElementById('toast');
+let toastTimer=0;
+function toast(big,small){
+  document.getElementById('toastBig').textContent=big;
+  document.getElementById('toastSmall').textContent=small;
+  toastEl.classList.add('show'); toastTimer=1.8;
+}
+function complete(id){
+  if(done.has(id))return;
+  done.add(id); renderMissions(); react(1);
+  if(done.size===MISSIONS.length&&!allDone){
+    allDone=true; sfx.gong();
+    setTimeout(()=>{toast('無の境地','すべて達成。なお、何も変わらない。');say('あなたは無の境地に達した。審査員は相変わらず、何も言わない。',7)},1400);
+  }
+}
+function onLand(id){
+  lastLand=simT; counts[id]++;
+  const name={big:'大皿',small:'小皿',base:'中皿',spike:'けん'}[id];
+  toast(name,id==='spike'?'刺さった':'乗った');
+  say(pick(LINES[id]));
+  sfx.clap(id==='spike'?9:5);
+  react(id==='spike'?1:0.6);
+  complete(id);
+  if(id===SEQ[seqI]){seqI++; if(seqI===SEQ.length){seqI=0;complete('world');toast('日本一周','なぜか全国を回った気分')}}
+  else seqI=id===SEQ[0]?1:0;
+  renderMissions();
+}
+function onFell(){
+  if(seqI>0){seqI=0;renderMissions()}
+  const touchedCup=CUPS.some(c=>simT-(lastTouch[c.id]??-9)<1.2), touchedSpike=simT-(lastTouch.spike??-9)<1.2;
+  if(simT-lastLand>1.2&&simT-lastFail>5&&(touchedCup||touchedSpike)){
+    lastFail=simT; say(pick(touchedSpike&&!touchedCup?LINES.spikeFail:LINES.fail));
+  }
+}
+
+/* ================= 毎フレームの判定 ================= */
+const cupT={big:0,small:0,base:0}, cupLanded={big:false,small:false,base:false};
+let spikeT=0, spikeLanded=false;
+function events(dt){
+  const kv=velAt(ball.x,ball.y), rel=Math.hypot(ball.vx-kv.x,ball.vy-kv.y);
+  let holding=false;
+  for(const c of CUPS){
+    const touching=ball.state==='free'&&!ball.ghost&&simT-(lastTouch[c.id]??-9)<0.06;
+    if(touching&&rel<0.35){cupT[c.id]+=dt;holding=true}else{cupT[c.id]=0;cupLanded[c.id]=false}
+    if(cupT[c.id]>0.35&&!cupLanded[c.id]){cupLanded[c.id]=true;onLand(c.id)}
+  }
+  if(cupT.big>=5&&!done.has('balance')){complete('balance');toast('無','大皿の上で5秒。何も考えなかった（たぶん）');say('5秒間、あなたは何者でもなかった。')}
+  const seated=ball.state==='spike'&&ball.u<=U_SEAT+0.0008;
+  if(seated){spikeT+=dt;holding=true}else{spikeT=0;spikeLanded=false}
+  if(spikeT>0.2&&!spikeLanded){spikeLanded=true;onLand('spike')}
+  nerv=clamp(nerv+(holding?0.11:-0.3)*dt,0,1);
+  if(nerv>0.8&&!nervSaid){nervSaid=true;say(pick(LINES.nerv))} if(nerv<0.3)nervSaid=false;
+  // 効果音
+  if(impactMax>0.06){
+    const v=clamp(impactMax/1.5,0.08,1);
+    if(impactTag==='hand')sfx.knock(v*0.6,0.35);
+    else if(impactTag==='spike'||impactTag==='body')sfx.knock(v,0.7);
+    else sfx.knock(v,impactTag==='small'?1.15:impactTag==='base'?1.05:0.95);
+    if(impactTag==='hand'&&impactMax>0.8&&simT-lastSay>4)say(pick(LINES.hand));
+  }
+  if(jerkMax>0.5)sfx.tick(clamp(jerkMax/3,0.2,1));
+  if(jerkMax>2.6&&simT-lastJerkSay>25&&simT-lastSay>3){lastJerkSay=simT;say(pick(LINES.jerk))}
+  if(simT-lastSay>idleNext){say(pick(LINES.idle));idleNext=16+Math.random()*12}
+}
+
+/* ================= 3D：シーン ================= */
+const stage=document.getElementById('stage');
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));
+renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.05;
+stage.appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(40,1,0.02,60);
+const camY=0.04;
+scene.add(new THREE.HemisphereLight(0xfff1dc,0x9b8458,1.6));
+const sun=new THREE.DirectionalLight(0xffe2bf,2.6); sun.position.set(1.2,2,2.4); scene.add(sun);
+const rim=new THREE.DirectionalLight(0xff9a6a,1.2); rim.position.set(-2,0.5,-1.5); scene.add(rim);
+
+function canvasTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t}
+
+// 畳
+const tatami=canvasTex(256,512,(g,w,h)=>{
+  g.fillStyle='#c4bb72';g.fillRect(0,0,w,h);
+  for(let x=0;x<w;x+=3){g.fillStyle=`rgba(${90+Math.random()*40|0},${90+Math.random()*30|0},40,${0.08+Math.random()*0.1})`;g.fillRect(x,0,1.5,h)}
+  g.fillStyle='#2f3627';g.fillRect(0,0,14,h);g.fillRect(w-14,0,14,h);
+  g.fillStyle='rgba(0,0,0,.25)';g.fillRect(0,0,w,3);
+});
+tatami.wrapS=tatami.wrapT=THREE.RepeatWrapping; tatami.repeat.set(31,15.5);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(28,28),new THREE.MeshStandardMaterial({map:tatami,roughness:0.95}));
+floor.rotation.x=-Math.PI/2; floor.position.set(0,-0.75,-8); scene.add(floor);
+
+// 夕日
+const sunDisc=new THREE.Mesh(new THREE.CircleGeometry(0.9,48),new THREE.MeshBasicMaterial({color:0xfff2d8,transparent:true,opacity:0.85}));
+sunDisc.position.set(3.6,1.6,-14); scene.add(sunDisc);
+
+const stone=new THREE.MeshStandardMaterial({color:0xa39a8d,roughness:0.9,flatShading:true});
+const white=new THREE.MeshStandardMaterial({color:0xf6f1e6,roughness:0.6});
+const black=new THREE.MeshStandardMaterial({color:0x17120d,roughness:0.4});
+
+// 埋まっている審査員
+const judge=new THREE.Group();
+const jHead=new THREE.Mesh(new THREE.IcosahedronGeometry(1.4,2),stone); jHead.scale.set(1,1.18,0.9); judge.add(jHead);
+const eyes=[];
+for(const sx of [-1,1]){
+  const e=new THREE.Mesh(new THREE.SphereGeometry(0.2,24,16),white); e.position.set(sx*0.46,0.38,1.12); judge.add(e);
+  const p=new THREE.Mesh(new THREE.SphereGeometry(0.09,16,12),black); e.add(p); p.position.z=0.15; eyes.push({e,p});
+  const br=new THREE.Mesh(new THREE.BoxGeometry(0.42,0.07,0.1),black); br.position.set(sx*0.46,0.66,1.12); br.rotation.z=-sx*0.08; judge.add(br); eyes[eyes.length-1].br=br;
+}
+const nose=new THREE.Mesh(new THREE.ConeGeometry(0.14,0.42,6),stone); nose.position.set(0,0.06,1.28); nose.rotation.x=Math.PI/2*0.9; judge.add(nose);
+const mouth=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.035,0.06),black); mouth.position.set(0,-0.36,1.2); judge.add(mouth);
+judge.position.set(0,-0.55,-7.2); scene.add(judge);
+
+// 観客（正座）
+const audience=[];
+const kimono=[0x6d4c6e,0x47606b,0x8a5a3c,0x5c6b45,0x9a4a43,0x3f4a63];
+[-2.1,-1.45,-0.85,0.85,1.45,2.1].forEach((x,i)=>{
+  const g=new THREE.Group();
+  const body=new THREE.Mesh(new THREE.CylinderGeometry(0.1,0.17,0.32,12),new THREE.MeshStandardMaterial({color:kimono[i],roughness:0.85})); body.position.y=0.16; g.add(body);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(0.105,20,14),new THREE.MeshStandardMaterial({color:0xe9cfb2,roughness:0.8})); head.position.y=0.42; g.add(head);
+  for(const sx of [-1,1]){const d=new THREE.Mesh(new THREE.SphereGeometry(0.012,8,6),black);d.position.set(sx*0.035,0.44,0.098);g.add(d)}
+  g.position.set(x,-0.75,-3.2-Math.abs(x)*0.25); g.rotation.y=-x*0.12; scene.add(g);
+  audience.push({g,base:g.position.y,phase:i*0.37,bob:0});
+});
+
+/* ================= 3D：けん玉 ================= */
+const wood=new THREE.MeshStandardMaterial({color:0xe6c48f,roughness:0.55});
+const woodDark=new THREE.MeshStandardMaterial({color:0xcfa66d,roughness:0.6});
+const kenRoot=new THREE.Group(); scene.add(kenRoot);
+const kenG=new THREE.Group(); kenRoot.add(kenG);
+function cupMesh(c){
+  const pts=[], r0=0.012, B=-(c.depth+c.back);
+  pts.push(new THREE.Vector2(0.0001,B),new THREE.Vector2(r0,B),new THREE.Vector2(r0+0.002,B+0.004));
+  pts.push(new THREE.Vector2(c.a*0.9,-c.depth-0.004),new THREE.Vector2(c.a,-0.0025),new THREE.Vector2(c.a*0.985,0));
+  const off=c.Rc-c.depth;
+  for(let i=0;i<=14;i++){const r=c.a*0.96*(1-i/14);pts.push(new THREE.Vector2(Math.max(r,0.0001),-(Math.sqrt(c.Rc*c.Rc-r*r)-off)))}
+  const m=new THREE.Mesh(new THREE.LatheGeometry(pts,40),wood);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),new THREE.Vector3(c.n.x,c.n.y,0));
+  m.position.set(c.P.x,c.P.y,0); return m;
+}
+CUPS.forEach(c=>kenG.add(cupMesh(c)));
+const handle=new THREE.Mesh(new THREE.CylinderGeometry(0.012,0.0115,0.106,28),wood); handle.position.y=-0.017; kenG.add(handle);
+const sarado=new THREE.Mesh(new THREE.CylinderGeometry(0.014,0.014,0.05,28),woodDark); sarado.rotation.z=Math.PI/2; sarado.position.y=0.05; kenG.add(sarado);
+const spike=new THREE.Mesh(new THREE.CylinderGeometry(SPK_RT,SPK_RB,SPK_T.y-SPK_B.y,24),wood); spike.position.y=(SPK_T.y+SPK_B.y)/2; kenG.add(spike);
+const spikeTip=new THREE.Mesh(new THREE.SphereGeometry(SPK_RT,10,8),wood); spikeTip.position.y=SPK_T.y; kenG.add(spikeTip);
+const collar=new THREE.Mesh(new THREE.CylinderGeometry(0.0105,0.0105,0.006,24),woodDark); collar.position.y=0.065; kenG.add(collar);
+const strHole=new THREE.Mesh(new THREE.CircleGeometry(0.0025,12),black); strHole.position.set(0,0.05,0.0142); kenG.add(strHole);
+
+// 手（マネキン風）
+const skin=new THREE.MeshStandardMaterial({color:0xf0cfb0,roughness:0.75});
+const handG=new THREE.Group(); kenRoot.add(handG);
+[0.016,-0.001,-0.018,-0.034].forEach((y,i)=>{
+  const f=new THREE.Mesh(new THREE.TorusGeometry(0.0195-i*0.0006,0.0088-i*0.0006,10,22,Math.PI*1.45),skin);
+  f.rotation.x=Math.PI/2; f.rotation.z=-Math.PI*0.05; f.position.y=y; handG.add(f);
+});
+const palm=new THREE.Mesh(new THREE.CapsuleGeometry(0.02,0.045,6,14),skin); palm.position.set(0.014,-0.01,-0.02); palm.scale.set(1,1,0.8); handG.add(palm);
+const thumb=new THREE.Mesh(new THREE.CapsuleGeometry(0.0085,0.03,6,10),skin); thumb.position.set(0.006,0.028,0.016); thumb.rotation.z=1.1; handG.add(thumb);
+
+// 腕（ちょっと長すぎる）
+const suit=new THREE.MeshStandardMaterial({color:0x5a5f70,roughness:0.85});
+let armMesh=null;
+const cuff=new THREE.Mesh(new THREE.CylinderGeometry(0.0225,0.0225,0.026,20,1,false),white); scene.add(cuff);
+const SHOULDER=new THREE.Vector3(0.62,-0.95,0.32);
+
+// 玉
+const ballTex=canvasTex(512,256,(g,w,h)=>{
+  const gr=g.createLinearGradient(0,0,0,h); gr.addColorStop(0,'#b8231a');gr.addColorStop(0.5,'#d0301f');gr.addColorStop(1,'#a81f17');
+  g.fillStyle=gr; g.fillRect(0,0,w,h);
+  g.fillStyle='#f3e6cc'; g.fillRect(0,h/2-4,w,8);
+  const hp=h*(Math.asin(HOLE_R/R)/Math.PI);
+  const hg=g.createLinearGradient(0,h-hp-3,0,h); hg.addColorStop(0,'#3a0f0a');hg.addColorStop(0.15,'#120604');hg.addColorStop(1,'#000');
+  g.fillStyle=hg; g.fillRect(0,h-hp-3,w,hp+3);
+  g.fillStyle='#2a0b07'; g.fillRect(0,0,w,h*0.022);
+});
+const ballMesh=new THREE.Mesh(new THREE.SphereGeometry(R,48,32),new THREE.MeshStandardMaterial({map:ballTex,roughness:0.28}));
+scene.add(ballMesh);
+
+// 糸
+const stringMat=new THREE.MeshStandardMaterial({color:0xf4efe2,roughness:0.9});
+let stringMesh=null;
+const vA=new THREE.Vector3(), vB=new THREE.Vector3(), vC=new THREE.Vector3();
+
+/* ================= カメラと入力 ================= */
+let viewHalfH=0.4;
+function resize(){
+  const w=stage.clientWidth, h=stage.clientHeight;
+  renderer.setSize(w,h); camera.aspect=w/h;
+  const tanH=Math.tan(THREE.MathUtils.degToRad(camera.fov/2));
+  const dist=Math.max(1.08,0.27/(tanH*camera.aspect));
+  camera.position.set(0,camY,dist); camera.lookAt(0,camY,0); camera.updateProjectionMatrix();
+  viewHalfH=dist*tanH;
+}
+window.addEventListener('resize',resize); resize();
+
+const ray=new THREE.Raycaster(), ndc=new THREE.Vector2(), hitP=new THREE.Vector3(), plane=new THREE.Plane(new THREE.Vector3(0,0,1),0);
+function setTarget(x,y){input.tx=clamp(x,-0.42,0.42);input.ty=clamp(y,camY-viewHalfH+0.12,camY+viewHalfH-0.08)}
+let touchLast=null;
+window.addEventListener('pointermove',e=>{
+  if(e.pointerType==='mouse'){
+    const r=stage.getBoundingClientRect();
+    ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);
+    ray.setFromCamera(ndc,camera); if(ray.ray.intersectPlane(plane,hitP))setTarget(hitP.x,hitP.y);
+  }else if(touchLast&&e.pointerId===touchLast.id){
+    const k=viewHalfH*2/stage.clientHeight*1.15;
+    setTarget(input.tx+(e.clientX-touchLast.x)*k,input.ty-(e.clientY-touchLast.y)*k);
+    touchLast.x=e.clientX; touchLast.y=e.clientY;
+  }
+});
+stage.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse')touchLast={id:e.pointerId,x:e.clientX,y:e.clientY}});
+window.addEventListener('pointerup',e=>{if(touchLast&&e.pointerId===touchLast.id)touchLast=null});
+window.addEventListener('wheel',e=>{ken.tiltT=clamp(ken.tiltT-e.deltaY*0.0012,-1.05,1.05)},{passive:true});
+function setMode(i){
+  ken.mode=i; ken.modeTarget=ken.modeAng+wrap(MODES[i].ang-ken.modeAng); ken.tiltT=0;
+  document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on',+b.dataset.m===i));
+}
+document.querySelectorAll('#modes button').forEach(b=>b.addEventListener('click',e=>{setMode(+b.dataset.m);b.blur()}));
+const kneeAmp=()=>0.12+0.14*Math.min(1,knee.ct/0.9);
+const kneeDown=()=>{if(!knee.charging){knee.charging=true;knee.ct=0;knee.pullT=-1}};
+const kneeUp=()=>{if(knee.charging){knee.charging=false;knee.amp=kneeAmp();knee.drift=(Math.random()*2-1)*0.07*knee.amp;knee.from=knee.off;knee.pullT=0}};
+window.addEventListener('keydown',e=>{
+  if(e.repeat&&e.code==='Space'){e.preventDefault();return}
+  const k=e.key.toLowerCase();
+  if(e.code==='Space'){e.preventDefault();kneeDown()}
+  else if(k==='a'||k==='arrowleft')input.left=true;
+  else if(k==='d'||k==='arrowright')input.right=true;
+  else if(k==='s'||k==='arrowdown')ken.tiltT=0;
+  else if(k==='r')resetBall();
+  else if('1234'.includes(k)&&k)setMode(+k-1);
+});
+window.addEventListener('keyup',e=>{
+  const k=e.key.toLowerCase();
+  if(e.code==='Space')kneeUp();
+  else if(k==='a'||k==='arrowleft')input.left=false;
+  else if(k==='d'||k==='arrowright')input.right=false;
+});
+const hold=(id,on,off)=>{const b=document.getElementById(id);
+  b.addEventListener('pointerdown',e=>{e.preventDefault();b.classList.add('down');on()});
+  for(const ev of ['pointerup','pointercancel','pointerleave'])b.addEventListener(ev,()=>{if(b.classList.contains('down')){b.classList.remove('down');off()}});
+};
+hold('knee',kneeDown,kneeUp);
+hold('tl',()=>input.left=true,()=>input.left=false);
+hold('tr2',()=>input.right=true,()=>input.right=false);
+
+/* ================= 描画 ================= */
+const tmp=new THREE.Vector3(), tmp2=new THREE.Vector3(), up=new THREE.Vector3(0,1,0);
+let flash=0;
+function react(strength){
+  flash=1; audience.forEach((a,i)=>a.bob=strength*(0.8+Math.random()*0.4)+i*0.0001);
+}
+function render(dt){
+  ken.z+=((ball.ghost&&ball.state==='free'?-0.075:0)-ken.z)*Math.min(1,dt*10);
+  kenRoot.position.set(P.hx,P.hy,ken.z); kenRoot.rotation.z=P.th;
+  ballMesh.position.set(ball.x,ball.y,0); ballMesh.rotation.z=ball.phi;
+  kenRoot.updateMatrixWorld();
+  // 糸
+  vA.set(ANCHOR.x,ANCHOR.y,0.0135); kenRoot.localToWorld(vA);
+  vB.set(ball.x-R*Math.sin(ball.phi),ball.y+R*Math.cos(ball.phi),0);
+  const d=vA.distanceTo(vB), sag=Math.sqrt(Math.max(0,L*L-d*d))*0.55;
+  vC.addVectors(vA,vB).multiplyScalar(0.5); vC.y-=sag; vC.z+=0.004;
+  if(stringMesh){scene.remove(stringMesh);stringMesh.geometry.dispose()}
+  stringMesh=new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(vA.clone(),vC.clone(),vB.clone()),24,0.00095,4,false),stringMat);
+  scene.add(stringMesh);
+  // 腕
+  tmp.set(0.028,-0.05,-0.012); kenRoot.localToWorld(tmp);
+  tmp2.copy(tmp).lerp(SHOULDER,0.45); tmp2.x+=0.14; tmp2.y-=0.02; tmp2.z+=0.04;
+  const curve=new THREE.CatmullRomCurve3([tmp.clone(),tmp2.clone(),SHOULDER.clone()]);
+  if(armMesh){scene.remove(armMesh);armMesh.geometry.dispose()}
+  armMesh=new THREE.Mesh(new THREE.TubeGeometry(curve,24,0.019,12,false),suit); scene.add(armMesh);
+  const tan=curve.getTangent(0.05); cuff.position.copy(curve.getPoint(0.05)); cuff.quaternion.setFromUnitVectors(up,tan);
+  // 審査員の目が玉を追う
+  for(const {e,p,br} of eyes){
+    e.getWorldPosition(tmp); tmp2.set(ball.x,ball.y,0).sub(tmp).normalize();
+    p.position.set(tmp2.x*0.13,tmp2.y*0.13,0.12+tmp2.z*0.02);
+    br.position.y=0.66+flash*0.05;
+  }
+  flash=Math.max(0,flash-dt*0.6);
+  for(const a of audience){
+    a.bob=Math.max(0,a.bob-dt*0.5);
+    a.g.position.y=a.base+Math.abs(Math.sin(simT*9+a.phase))*0.05*a.bob;
+    a.g.lookAt(ball.x*0.5,a.g.position.y+0.3,1.2);
+  }
+  renderer.render(scene,camera);
+}
+
+/* ================= ループ ================= */
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(0.05,(now-last)/1000); last=now;
+  if(running){
+    if(input.left)ken.tiltT=clamp(ken.tiltT+1.3*dt,-1.05,1.05);
+    if(input.right)ken.tiltT=clamp(ken.tiltT-1.3*dt,-1.05,1.05);
+    const n=Math.max(1,Math.ceil(dt/SUB)), h=dt/n;
+    impactMax=0; jerkMax=0;
+    for(let i=0;i<n;i++)step(h);
+    events(dt);
+    if(subTimer>0){subTimer-=dt;if(subTimer<=0)subEl.classList.remove('show')}
+    if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)toastEl.classList.remove('show')}
+    document.getElementById('nerv').style.width=(nerv*100).toFixed(1)+'%';
+    document.getElementById('kneeBar').style.width=(knee.charging?((kneeAmp()-0.12)/0.14*100):knee.pullT>=0?((knee.amp-0.12)/0.14*100):0).toFixed(1)+'%';
+  }
+  render(dt);
+  requestAnimationFrame(frame);
+}
+
+function boot(data){
+  (data&&data.done||[]).forEach(id=>done.add(id));
+  setMode(0); resetBall(); renderMissions();
+  requestAnimationFrame(frame);
+}
+window.claude?.hot?.snapshot?.(()=>({done:[...done]}));
+document.getElementById('start').addEventListener('click',()=>{
+  sfx.init(); document.getElementById('intro').hidden=true; running=true; last=performance.now();
+  say('けん玉を持っている。それだけだ。',4);
+});
+// テスト・デバッグ用
+window.__kendama={ball,hand,input,ken,P,knee,setMode,kneeDown,kneeUp,resetBall,step,get simT(){return simT},events,done};
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
