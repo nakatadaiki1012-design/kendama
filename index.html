@@ -41,6 +41,11 @@ body{background:#f3c99a;color:var(--ink);font:15px/1.5 "Zen Kaku Gothic New",sys
 .meter #kneeBar{background:var(--ink)}
 .modes{display:flex;gap:6px;pointer-events:auto;flex-wrap:wrap;justify-content:flex-end}
 .modes button,.pad button,.intro button{font:700 14px "Zen Kaku Gothic New",sans-serif;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:7px 11px;cursor:pointer;min-height:40px}
+.mkc{position:fixed;z-index:2;left:max(16px,env(safe-area-inset-left,0px));bottom:calc(70px + env(safe-area-inset-bottom,0px));text-align:left;font:900 22px/1 "Zen Old Mincho",serif;pointer-events:none;text-shadow:0 0 8px #fbecd3}
+.mkc b{font-size:clamp(48px,8vw,80px);color:var(--red)}
+.mkc small{display:block;font:500 13px "Zen Kaku Gothic New",sans-serif;margin-top:6px}
+.mkc.pop b{animation:pop .25s}
+@keyframes pop{from{font-size:clamp(58px,9.5vw,96px)}}
 .hint{background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:12.5px;max-width:300px;text-align:right}
 .modes button.on{background:var(--ink);color:#fbefdc}
 .modes kbd{font:500 11px system-ui;opacity:.6;margin-right:4px}
@@ -69,6 +74,7 @@ body{background:#f3c99a;color:var(--ink);font:15px/1.5 "Zen Kaku Gothic New",sys
 .intro ul.touch-only{display:none}
 @media (pointer:coarse){
  .pad{display:flex}
+ .mkc{bottom:calc(150px + env(safe-area-inset-bottom,0px))}
  .help{display:none}
  #stage{cursor:auto}
  .sub{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
@@ -83,6 +89,10 @@ body{background:#f3c99a;color:var(--ink);font:15px/1.5 "Zen Kaku Gothic New",sys
  .meter i{width:70px}
  .modes button{padding:5px 8px;font-size:13px;min-height:36px}
  .modes kbd{display:none}
+ .tr{max-width:56vw}
+ .tl{width:40vw}
+ #missions li:not(.now){display:none}
+ .hint{font-size:11.5px;max-width:56vw}
 }
 </style>
 </head>
@@ -102,18 +112,20 @@ body{background:#f3c99a;color:var(--ink);font:15px/1.5 "Zen Kaku Gothic New",sys
     <button data-m="1"><kbd>2</kbd>大皿</button>
     <button data-m="2"><kbd>3</kbd>小皿</button>
     <button data-m="3"><kbd>4</kbd>中皿</button>
+    <button data-m="4"><kbd>5</kbd>もしかめ</button>
   </div>
   <div class="hint" id="hint"></div>
 </div>
 
 <div id="sub" class="sub"></div>
-<div class="help"><b>マウス</b> 手を動かす　<b>スペース</b> 長押し→離すで「ひざ」　<b>A / D・ホイール</b> 傾ける　<b>S</b> まっすぐ　<b>R</b> 玉を戻す</div>
+<div class="help"><b>マウス</b> 手を動かす　<b>スペース</b> 長押し→離すで「ひざ」　<b>A / D・ホイール</b> 傾ける　<b>S</b> まっすぐ　<b>R</b> 玉を戻す　<b>5</b> もしかめ</div>
 <div class="pad" id="pad">
   <button id="tl" aria-label="左に傾ける">↺</button>
   <button id="knee">ひざ</button>
   <button id="tr2" aria-label="右に傾ける">↻</button>
 </div>
 
+<div id="mkc" class="mkc" hidden><b id="mkn">0</b>回<small>最高 <span id="mkb">0</span>回</small></div>
 <div id="toast" class="toast"><div class="big" id="toastBig"></div><div class="small" id="toastSmall"></div></div>
 
 <div class="intro" id="intro">
@@ -125,6 +137,7 @@ body{background:#f3c99a;color:var(--ink);font:15px/1.5 "Zen Kaku Gothic New",sys
       <li><span>スペース</span><span>長押しでしゃがみ、離すと「ひざ」で引き上げ。長いほど高く飛ぶ（皿は中くらい、けんは最大）</span></li>
       <li><span>A / D・ホイール</span><span>けん玉を傾けてバランス</span></li>
       <li><span>1〜4</span><span>持ち方：けん／大皿／小皿／中皿</span></li>
+      <li><span>5</span><span>もしかめ：スペースをトン、トンで大皿⇄中皿</span></li>
     </ul>
     <ul class="touch-only">
       <li><span>画面をなぞる</span><span>手を動かす</span></li>
@@ -159,7 +172,9 @@ const CUPS=[
   {id:'base',name:'中皿',P:{x:0,y:-0.085},n:{x:0,y:-1},a:0.017,depth:0.004,back:0.016},
 ];
 CUPS.forEach(c=>c.Rc=(c.a*c.a+c.depth*c.depth)/(2*c.depth));
-const MODES=[{name:'けん',ang:0},{name:'大皿',ang:-Math.PI/2},{name:'小皿',ang:Math.PI/2},{name:'中皿',ang:Math.PI}];
+const MODES=[{name:'けん',ang:0},{name:'大皿',ang:-Math.PI/2},{name:'小皿',ang:Math.PI/2},{name:'中皿',ang:Math.PI},{name:'もしかめ',ang:-Math.PI/2}];
+// もしかめ：大皿と中皿を交互に。持ち替えは自動、手は皿が同じ場所に来るようにずらす
+const mk={on:false,cup:'big',offx:0,offy:0,switchAt:-1,count:0,best:0,touchT:0,counted:true,amp:0.12,assist:0};
 
 /* ================= 状態 ================= */
 const ball={x:0,y:0,vx:0,vy:0,phi:0,w:0,state:'free',u:0,ghost:true};
@@ -306,7 +321,16 @@ function kenStep(dt){
     else{knee.off=0;knee.offx=0;knee.pullT=-1}
   }
   // 手はバネのように目標を追う（腕の重さ）
-  const W=46, Z=0.9, tx=input.tx+knee.offx, ty=input.ty+knee.off;
+  // 玉が皿から離れた瞬間に持ち替える
+  if(mk.switchAt>=0){
+    if(simT-mk.switchAt>0.05&&simT-(lastTouch[mk.cup]??-9)>0.06){mk.switchAt=-1;mkSetCup(mk.cup==='big'?'base':'big');mk.armed=true}
+    else if(simT-mk.switchAt>0.35)mk.switchAt=-1;
+  }
+  const kr=Math.min(1,dt*(mk.on?16:9));
+  mk.offx+=((mk.on&&mk.cup==='big'?-0.05:0)-mk.offx)*kr; mk.offy+=((mk.on&&mk.cup==='base'?-0.037:0)-mk.offy)*kr;
+  // もしかめ中は、手が少しだけ玉の下へ寄っていく（やさしい補助）
+  mk.assist+=((mk.on&&!ball.ghost&&ball.state==='free'?(ball.x-input.tx)*0.45:0)-mk.assist)*Math.min(1,dt*10);
+  const W=46, Z=0.9, tx=input.tx+knee.offx+mk.offx+mk.assist, ty=input.ty+knee.off+mk.offy;
   const ax=W*W*(tx-hand.x)-2*Z*W*hand.vx, ay=W*W*(ty-hand.y)-2*Z*W*hand.vy;
   hand.vx+=ax*dt; hand.vy+=ay*dt; hand.x+=hand.vx*dt; hand.y+=hand.vy*dt;
   // 手のふるえ（雑念で大きくなる）
@@ -315,7 +339,7 @@ function kenStep(dt){
   const tryy=A*(Math.sin(t*29.7+2.1)*0.6+Math.sin(t*47.9+4.0)*0.4);
   const tra=(0.003+nerv*0.022)*(Math.sin(t*24.3+0.7)*0.7+Math.sin(t*41.1+2.9)*0.3);
   // 持ち方と傾き
-  ken.modeAng+=(ken.modeTarget-ken.modeAng)*Math.min(1,dt*9);
+  ken.modeAng+=(ken.modeTarget-ken.modeAng)*kr;
   ken.tilt+=(ken.tiltT-ken.tilt)*Math.min(1,dt*14);
   // 手首のしなり：手の加速と重力でけん玉が少しぐらつく
   const base=ken.modeAng+ken.tilt+ken.sway, rx=-Math.sin(base), ry=Math.cos(base);
@@ -384,13 +408,17 @@ const sfx=(()=>{
       o.connect(g).connect(ac.destination); o.start(t); o.stop(t+4.1);
     });
   };
+  const note=fr=>{
+    if(!ac)return; const t=ac.currentTime, o=ac.createOscillator(), g=ac.createGain();
+    o.type='triangle'; o.frequency.value=fr; env(g,t,0.12,0.35); o.connect(g).connect(ac.destination); o.start(t); o.stop(t+0.4);
+  };
   const tick=vol=>{
     if(!ac)return; const t=ac.currentTime;
     const s=ac.createBufferSource(), f=ac.createBiquadFilter(), g=ac.createGain();
     s.buffer=noise; f.type='highpass'; f.frequency.value=3000; env(g,t,0.12*vol,0.025);
     s.connect(f).connect(g).connect(ac.destination); s.start(t); s.stop(t+0.04);
   };
-  return {init,knock,clap,gong,tick};
+  return {init,knock,clap,gong,tick,note};
 })();
 
 /* ================= ナレーション・ミッション ================= */
@@ -417,6 +445,7 @@ const MISSIONS=[
   {id:'spike',t:'とめけん（けんに刺す）'},
   {id:'balance',t:'大皿のまま5秒、無になる'},
   {id:'world',t:'日本一周'},
+  {id:'moshikame',t:'もしかめ 10回'},
 ];
 const SEQ=['small','big','base','spike'], SEQN={small:'小',big:'大',base:'中',spike:'けん'};
 let done=new Set(), seqI=0, allDone=false, lastFail=-9, lastLand=-9, lastJerkSay=-99, nervSaid=false;
@@ -458,6 +487,10 @@ function onLand(id){
   renderMissions();
 }
 function onFell(){
+  if(mk.on&&mk.count>0){
+    say(mk.count>=10?`${mk.count}回で、かめは歩みを止めた。立派な記録だ。`:`${mk.count}回で終わった。かめは、まだ遠くにいる。`,4.5);
+    mk.count=0; mk.counted=true; mkUI(false); lastFail=simT; return;
+  }
   if(seqI>0){seqI=0;renderMissions()}
   const touchedCup=CUPS.some(c=>simT-(lastTouch[c.id]??-9)<1.2), touchedSpike=simT-(lastTouch.spike??-9)<1.2;
   if(simT-lastLand>1.2&&simT-lastFail>5&&(touchedCup||touchedSpike)){
@@ -474,12 +507,17 @@ function events(dt){
   for(const c of CUPS){
     const touching=ball.state==='free'&&!ball.ghost&&simT-(lastTouch[c.id]??-9)<0.06;
     if(touching&&rel<0.35){cupT[c.id]+=dt;holding=true}else{cupT[c.id]=0;cupLanded[c.id]=false}
-    if(cupT[c.id]>0.35&&!cupLanded[c.id]){cupLanded[c.id]=true;onLand(c.id)}
+    if(cupT[c.id]>0.35&&!cupLanded[c.id]){cupLanded[c.id]=true;if(!mk.on)onLand(c.id)}
   }
   if(cupT.big>=5&&!done.has('balance')){complete('balance');toast('無','大皿の上で5秒。何も考えなかった（たぶん）');say('5秒間、あなたは何者でもなかった。')}
   const seated=ball.state==='spike'&&ball.u<=U_SEAT+0.0008;
   if(seated){spikeT+=dt;holding=true}else{spikeT=0;spikeLanded=false}
   if(spikeT>0.2&&!spikeLanded){spikeLanded=true;onLand('spike')}
+  if(mk.on&&!mk.counted&&mk.armed){
+    const touching=!ball.ghost&&ball.state==='free'&&simT-(lastTouch[mk.cup]??-9)<0.03;
+    mk.touchT=touching&&rel<0.6?mk.touchT+dt:0;
+    if(mk.touchT>0.05)mkCatch();
+  }
   nerv=clamp(nerv+(holding?0.11:-0.3)*dt,0,1);
   if(nerv>0.8&&!nervSaid){nervSaid=true;say(pick(LINES.nerv))} if(nerv<0.3)nervSaid=false;
   // 効果音
@@ -661,15 +699,37 @@ window.addEventListener('pointermove',e=>{
 stage.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse')touchLast={id:e.pointerId,x:e.clientX,y:e.clientY}});
 window.addEventListener('pointerup',e=>{if(touchLast&&e.pointerId===touchLast.id)touchLast=null});
 window.addEventListener('wheel',e=>{ken.tiltT=clamp(ken.tiltT-e.deltaY*0.0012,-1.05,1.05)},{passive:true});
+const HINTS_MK='もしかめ：まず玉を大皿に乗せる（スペース／ひざを長押し→離す）。乗ったら軽くトン、トン。皿は自動で大皿⇄中皿に持ち替わる。マウスは玉の真下に。';
 const HINTS=['コツ：ゲージが真ん中を少し越えたら離す。穴が下を向いていれば刺さる。','コツ：Rで玉の揺れを止める → スペースを約0.6秒（ゲージ真ん中）押して離す → 手は動かさず待つ。','コツ：大皿と同じ。Rで揺れを止め、ゲージ真ん中で離して、じっと待つ。','コツ：ゲージ最大まで長押し。中皿は高いところにある。'];
+function mkSetCup(c){mk.cup=c;ken.modeTarget=ken.modeAng+wrap((c==='big'?-Math.PI/2:Math.PI)-ken.modeAng)}
+const MK_LINES={3:'3回。かめはまだ遠い。',5:'5回。観客の一人が、首でリズムをとり始めた。',10:'10回。もしもし。誰も返事をしない。',20:'20回。審査員の口が、わずかに動いた気がする。',30:'30回。うさぎはもう寝ている。',50:'50回。あなたは、かめを追い越した。'};
+function mkUI(pop){
+  const el=document.getElementById('mkc'); el.hidden=!mk.on;
+  document.getElementById('mkn').textContent=mk.count; document.getElementById('mkb').textContent=mk.best;
+  if(pop){el.classList.remove('pop');void el.offsetWidth;el.classList.add('pop')}
+}
+function mkCatch(){
+  mk.counted=true; mk.armed=false; mk.count++; mk.best=Math.max(mk.best,mk.count); mkUI(true);
+  sfx.note([523,587,659,784,880,784,659,587][(mk.count-1)%8]);
+  if(MK_LINES[mk.count])say(MK_LINES[mk.count]);
+  if(mk.count%10===0){sfx.clap(6);react(0.7)}
+  if(mk.count>=10&&!done.has('moshikame')){complete('moshikame');toast('もしかめ','10回。かめに一歩近づいた')}
+}
 function setMode(i){
-  document.getElementById('hint').textContent=HINTS[i];
+  mk.on=i===4; mk.cup='big'; mk.switchAt=-1; mk.count=0; mk.counted=true; mkUI(false);
+  document.getElementById('hint').textContent=i===4?HINTS_MK:HINTS[i];
   ken.mode=i; ken.modeTarget=ken.modeAng+wrap(MODES[i].ang-ken.modeAng); ken.tiltT=0;
   document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on',+b.dataset.m===i));
 }
 document.querySelectorAll('#modes button').forEach(b=>b.addEventListener('click',e=>{setMode(+b.dataset.m);b.blur()}));
-const kneeAmp=()=>Math.min(ken.mode===1||ken.mode===2?0.225:0.26,0.12+0.14*Math.min(1,knee.ct/0.9));
-const kneeDown=()=>{if(!knee.charging){knee.charging=true;knee.ct=0;knee.pullT=-1}};
+const kneeAmp=()=>Math.min(ken.mode===1||ken.mode===2||ken.mode===4?0.225:0.26,0.12+0.14*Math.min(1,knee.ct/0.9));
+const kneeDown=()=>{
+  if(mk.on&&!ball.ghost&&ball.state==='free'&&simT-(lastTouch[mk.cup]??-9)<0.1&&(knee.pullT<0||knee.pullT>0.2)){
+    // もしかめのトス：ためずに、軽く弾く
+    knee.amp=mk.amp; knee.from=knee.off; knee.drift=(Math.random()*2-1)*0.002; knee.pullT=0;
+    mk.switchAt=simT; mk.armed=false; mk.counted=false; mk.touchT=0; return;
+  }
+  if(!knee.charging){knee.charging=true;knee.ct=0;knee.pullT=-1}};
 const kneeUp=()=>{if(knee.charging){knee.charging=false;knee.amp=kneeAmp();knee.drift=(Math.random()*2-1)*0.045*knee.amp;knee.from=knee.off;knee.pullT=0}};
 window.addEventListener('keydown',e=>{
   if(e.repeat&&e.code==='Space'){e.preventDefault();return}
@@ -679,7 +739,7 @@ window.addEventListener('keydown',e=>{
   else if(k==='d'||k==='arrowright')input.right=true;
   else if(k==='s'||k==='arrowdown')ken.tiltT=0;
   else if(k==='r')resetBall();
-  else if('1234'.includes(k)&&k)setMode(+k-1);
+  else if('12345'.includes(k)&&k)setMode(+k-1);
 });
 window.addEventListener('keyup',e=>{
   const k=e.key.toLowerCase();
@@ -774,7 +834,7 @@ document.getElementById('start').addEventListener('click',()=>{
   say('けん玉を持っている。それだけだ。',4);
 });
 // テスト・デバッグ用
-window.__kendama={ball,hand,input,ken,P,knee,setMode,kneeDown,kneeUp,resetBall,step,get simT(){return simT},events,done};
+window.__kendama={mk,ball,hand,input,ken,P,knee,setMode,kneeDown,kneeUp,resetBall,step,get simT(){return simT},events,done};
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
 }
 </script>
