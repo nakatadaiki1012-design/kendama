@@ -618,7 +618,8 @@ const strHole=new THREE.Mesh(new THREE.CircleGeometry(0.0025,12),black); strHole
 // 手（関節ごとに組み立てた、けん玉を握る右手）
 const skin=new THREE.MeshStandardMaterial({color:0xe7b593,roughness:0.62,emissive:0x2a0e04,emissiveIntensity:0.35});
 const nailMat=new THREE.MeshStandardMaterial({color:0xf2cdbb,roughness:0.3});
-const handG=new THREE.Group(); kenRoot.add(handG);
+const handFlip=new THREE.Group(); kenRoot.add(handFlip); // 逆手（さかて）持ちへの持ち替え用
+const handG=new THREE.Group(); handFlip.add(handG);
 const V=(x,y,z)=>new THREE.Vector3(x,y,z);
 function seg(a,b,r,mat=skin,parent=handG){
   const d=b.clone().sub(a), len=d.length();
@@ -651,6 +652,7 @@ const suit=new THREE.MeshStandardMaterial({color:0x5a5f70,roughness:0.85});
 let armMesh=null, foreMesh=null;
 const cuff=new THREE.Mesh(new THREE.CylinderGeometry(0.0235,0.0235,0.024,20,1,false),white); scene.add(cuff);
 const SHOULDER=new THREE.Vector3(0.62,-0.95,0.32);
+const ARM_DIR=new THREE.Vector3(0.45,-0.75,0.5).normalize(); // 手首から肩へのおおよその向き
 
 // 玉
 const ballTex=canvasTex(512,256,(g,w,h)=>{
@@ -775,10 +777,19 @@ function render(dt){
   stringMesh=new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(vA.clone(),vC.clone(),vB.clone()),24,0.00095,4,false),stringMat);
   scene.add(stringMesh);
   // 腕
-  // 逆さに持つときは前腕をひねって、手首が右下に来るようにする
-  const flipT=Math.cos(P.th)<-0.15?Math.PI:0;
-  handG.rotation.y+=(flipT-handG.rotation.y)*Math.min(1,dt*12);
-  const sg=Math.cos(handG.rotation.y); CAPS[3].A.x=0.03*sg; CAPS[3].B.x=0.07*sg;
+  // 手首は柄を軸にひねれる（前腕の回内・回外）。いつも肩の方へ手首が向く角度を選ぶ
+  {
+    const dx=-Math.sin(P.th), dy=Math.cos(P.th), A=ARM_DIR;
+    const dot=A.x*dx+A.y*dy; let wx=A.x-dx*dot, wy=A.y-dy*dot, wz=A.z;
+    // 親指が上か左を向くほうで握る（右手で自然な向き）。目標の角度で決めるので、傾けてもパタパタしない
+    const ga=ken.modeTarget+ken.tiltT, flipT=(Math.sin(ga)*0.7+Math.cos(ga)*0.7<-0.05)?Math.PI:0;
+    handFlip.rotation.z+=(flipT-handFlip.rotation.z)*Math.min(1,dt*12);
+    const fl=Math.cos(handFlip.rotation.z);
+    const lx=(Math.cos(P.th)*wx+Math.sin(P.th)*wy)*fl; // 手の座標へ戻す
+    const psi=Math.atan2(-wz,lx);
+    handG.rotation.y+=wrap(psi-handG.rotation.y)*Math.min(1,dt*14);
+  }
+  const sg=Math.cos(handG.rotation.y)*Math.cos(handFlip.rotation.z); CAPS[3].A.x=0.03*sg; CAPS[3].B.x=0.07*sg; CAPS[3].A.y=-0.008*Math.cos(handFlip.rotation.z); CAPS[3].B.y=-0.028*Math.cos(handFlip.rotation.z);
   handG.updateMatrixWorld();
   tmp.set(0.074,-0.032,0.0); handG.localToWorld(tmp);
   tmp2.copy(tmp).lerp(SHOULDER,0.45); tmp2.x+=0.14; tmp2.y-=0.02; tmp2.z+=0.04;
@@ -834,7 +845,7 @@ document.getElementById('start').addEventListener('click',()=>{
   say('けん玉を持っている。それだけだ。',4);
 });
 // テスト・デバッグ用
-window.__kendama={mk,ball,hand,input,ken,P,knee,setMode,kneeDown,kneeUp,resetBall,step,get simT(){return simT},events,done};
+window.__kendama={mkSetCup,ARM_DIR,handG,mk,ball,hand,input,ken,P,knee,setMode,kneeDown,kneeUp,resetBall,step,get simT(){return simT},events,done};
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
 }
 </script>
