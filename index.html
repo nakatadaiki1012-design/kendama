@@ -113,12 +113,13 @@ body{background:#f3c99a;color:var(--ink);font:15px/1.5 "Zen Kaku Gothic New",sys
     <button data-m="2"><kbd>3</kbd>小皿</button>
     <button data-m="3"><kbd>4</kbd>中皿</button>
     <button data-m="4"><kbd>5</kbd>もしかめ</button>
+    <button data-m="5"><kbd>6</kbd>ふりけん</button>
   </div>
   <div class="hint" id="hint"></div>
 </div>
 
 <div id="sub" class="sub"></div>
-<div class="help"><b>マウス</b> 手を動かす　<b>スペース</b> 長押し→離すで「ひざ」　<b>A / D・ホイール</b> 傾ける　<b>S</b> まっすぐ　<b>R</b> 玉を戻す　<b>5</b> もしかめ</div>
+<div class="help"><b>マウス</b> 手を動かす　<b>スペース</b> 長押し→離すで「ひざ」　<b>A / D・ホイール</b> 傾ける　<b>S</b> まっすぐ　<b>R</b> 玉を戻す　<b>5</b> もしかめ　<b>6</b> ふりけん</div>
 <div class="pad" id="pad">
   <button id="tl" aria-label="左に傾ける">↺</button>
   <button id="knee">ひざ</button>
@@ -138,6 +139,7 @@ body{background:#f3c99a;color:var(--ink);font:15px/1.5 "Zen Kaku Gothic New",sys
       <li><span>A / D・ホイール</span><span>けん玉を傾けてバランス</span></li>
       <li><span>1〜4</span><span>持ち方：けん／大皿／小皿／中皿</span></li>
       <li><span>5</span><span>もしかめ：スペースをトン、トンで大皿⇄中皿</span></li>
+      <li><span>6</span><span>ふりけん：玉を回して投げ上げ、けんで刺す</span></li>
     </ul>
     <ul class="touch-only">
       <li><span>画面をなぞる</span><span>手を動かす</span></li>
@@ -172,7 +174,10 @@ const CUPS=[
   {id:'base',name:'中皿',P:{x:0,y:-0.085},n:{x:0,y:-1},a:0.017,depth:0.004,back:0.016},
 ];
 CUPS.forEach(c=>c.Rc=(c.a*c.a+c.depth*c.depth)/(2*c.depth));
-const MODES=[{name:'けん',ang:0},{name:'大皿',ang:-Math.PI/2},{name:'小皿',ang:Math.PI/2},{name:'中皿',ang:Math.PI},{name:'もしかめ',ang:-Math.PI/2}];
+const MODES=[{name:'けん',ang:0},{name:'大皿',ang:-Math.PI/2},{name:'小皿',ang:Math.PI/2},{name:'中皿',ang:Math.PI},{name:'もしかめ',ang:-Math.PI/2},{name:'ふりけん',ang:0}];
+// ふりけん：玉を横に振り出して弧を描かせ、回転しながら落ちてくる玉をけん先で受ける
+const FURI={side:0.03,assist:0.75,jitter:0.1};
+const fk={count:0,streak:0};
 // もしかめ：大皿と中皿を交互に。持ち替えは自動、手は皿が同じ場所に来るようにずらす
 const mk={on:false,cup:'big',offx:0,offy:0,switchAt:-1,count:0,best:0,touchT:0,counted:true,amp:0.12,assist:0};
 
@@ -314,6 +319,20 @@ function spikeStep(dt){
 function kenStep(dt){
   // ひざ（ためて、離すと引き上げ）
   if(knee.charging){knee.ct+=dt;knee.off=-0.035*Math.min(1,knee.ct/0.18)}
+  else if(knee.pullT>=0&&knee.style==='furi'){
+    // 斜めに振り上げる。玉は弧を描いて、けんの上を越えてくる
+    knee.pullT+=dt; const t=knee.pullT, F=FURI;
+    if(t<0.1){const k=sm(t/0.1);knee.off=knee.from+(knee.amp-knee.from)*k;knee.offx=F.side*k}
+    else if(t<0.5){const k=sm((t-0.1)/0.4);knee.off=knee.amp*(1-k);knee.offx=F.side*(1-k)}
+    else{knee.off=0;knee.offx=0;knee.pullT=-1}
+    // 糸がゆるんだ瞬間、手首のスナップで玉に回転がかかる
+    if(!knee.snapped&&t>0.04&&!taut&&ball.vy>0.3&&ball.state==='free'){
+      knee.snapped=true;
+      // 落ちてくるまでに、ちょうど1回転して穴が下を向くくらいの回転（手首の感覚。毎回少しぶれる）
+      const yt=input.ty+SPK_T.y+R, D=ball.vy*ball.vy+2*G*(ball.y-yt);
+      if(D>0){const T=(ball.vy+Math.sqrt(D))/G; ball.w=-(TAU+wrap(ball.phi-ken.modeTarget))/T*(1+(Math.random()*2-1)*F.jitter)}
+    }
+  }
   else if(knee.pullT>=0){
     knee.pullT+=dt; const t=knee.pullT;
     if(t<0.09){knee.off=knee.from+(knee.amp-knee.from)*sm(t/0.09);knee.offx=knee.drift*sm(t/0.09)}
@@ -329,7 +348,8 @@ function kenStep(dt){
   const kr=Math.min(1,dt*(mk.on?16:9));
   mk.offx+=((mk.on&&mk.cup==='big'?-0.05:0)-mk.offx)*kr; mk.offy+=((mk.on&&mk.cup==='base'?-0.037:0)-mk.offy)*kr;
   // もしかめ中は、手が少しだけ玉の下へ寄っていく（やさしい補助）
-  mk.assist+=((mk.on&&!ball.ghost&&ball.state==='free'?(ball.x-input.tx)*0.45:0)-mk.assist)*Math.min(1,dt*10);
+  const fkA=ken.mode===5&&!ball.ghost&&ball.state==='free'&&ball.y>P.hy+0.1;
+  mk.assist+=((mk.on&&!ball.ghost&&ball.state==='free'?(ball.x-input.tx)*0.45:fkA?(ball.x-input.tx)*FURI.assist:0)-mk.assist)*Math.min(1,dt*10);
   const W=46, Z=0.9, tx=input.tx+knee.offx+mk.offx+mk.assist, ty=input.ty+knee.off+mk.offy;
   const ax=W*W*(tx-hand.x)-2*Z*W*hand.vx, ay=W*W*(ty-hand.y)-2*Z*W*hand.vy;
   hand.vx+=ax*dt; hand.vy+=ay*dt; hand.x+=hand.vx*dt; hand.y+=hand.vy*dt;
@@ -433,6 +453,7 @@ const LINES={
   spike:['けんに入った。宇宙の穴がひとつ埋まった。','刺さった。審査員は表情を変えない。変えられないのかもしれない。','入った。誰も驚かない。あなただけが少し驚いている。'],
   fail:['玉は皿を拒んだ。','跳ねた。木と木の会話は短かった。','重力は今日も平常運転だ。','落ちた。観客の一人が昼ごはんのことを考えている。'],
   spikeFail:['穴の向きが違った。玉にも都合がある。','けん先は、穴ではない場所を突いた。'],
+  furi:['ふりけん。玉は一回転して、何事もなかったように刺さった。','回って、入った。審査員は回転数を数えていたらしい。','振って、回して、刺さった。腕がまた少し伸びた気がする。'],
   idle:['玉は、ただぶら下がっている。','審査員は、まばたきをしない。','風はない。あなたの手だけが揺れている。','けん玉は約200年前からある。この腕は今日からある。','観客の一人が、そっと正座を崩した。'],
   jerk:['糸が張った。宇宙も少し張った。','ピン、という音がした気がする。'],
   hand:['手に当たった。手は何も言わない。','コツン。腕が少し伸びた気がする。'],
@@ -446,6 +467,7 @@ const MISSIONS=[
   {id:'balance',t:'大皿のまま5秒、無になる'},
   {id:'world',t:'日本一周'},
   {id:'moshikame',t:'もしかめ 10回'},
+  {id:'furiken',t:'ふりけん'},
 ];
 const SEQ=['small','big','base','spike'], SEQN={small:'小',big:'大',base:'中',spike:'けん'};
 let done=new Set(), seqI=0, allDone=false, lastFail=-9, lastLand=-9, lastJerkSay=-99, nervSaid=false;
@@ -475,6 +497,11 @@ function complete(id){
   }
 }
 function onLand(id){
+  if(id==='spike'&&ken.mode===5){
+    lastLand=simT; counts.spike++; fk.count++;
+    toast('ふりけん',`一回転して、刺さった（${fk.count}回目）`); say(pick(LINES.furi));
+    sfx.clap(11); react(1.2); complete('spike'); complete('furiken'); renderMissions(); return;
+  }
   lastLand=simT; counts[id]++;
   const name={big:'大皿',small:'小皿',base:'中皿',spike:'けん'}[id];
   toast(name,id==='spike'?'刺さった':'乗った');
@@ -701,6 +728,7 @@ window.addEventListener('pointermove',e=>{
 stage.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse')touchLast={id:e.pointerId,x:e.clientX,y:e.clientY}});
 window.addEventListener('pointerup',e=>{if(touchLast&&e.pointerId===touchLast.id)touchLast=null});
 window.addEventListener('wheel',e=>{ken.tiltT=clamp(ken.tiltT-e.deltaY*0.0012,-1.05,1.05)},{passive:true});
+const HINTS_FK='ふりけん：スペース／ひざを長押し（ゲージ真ん中〜最大）→離すと、玉が回転しながら高く上がる。落ちてくる玉の真下へ、マウスでけん先を運ぶ。';
 const HINTS_MK='もしかめ：まず玉を大皿に乗せる（スペース／ひざを長押し→離す）。乗ったら軽くトン、トン。皿は自動で大皿⇄中皿に持ち替わる。マウスは玉の真下に。';
 const HINTS=['コツ：ゲージが真ん中を少し越えたら離す。穴が下を向いていれば刺さる。','コツ：Rで玉の揺れを止める → スペースを約0.6秒（ゲージ真ん中）押して離す → 手は動かさず待つ。','コツ：大皿と同じ。Rで揺れを止め、ゲージ真ん中で離して、じっと待つ。','コツ：ゲージ最大まで長押し。中皿は高いところにある。'];
 function mkSetCup(c){mk.cup=c;ken.modeTarget=ken.modeAng+wrap((c==='big'?-Math.PI/2:Math.PI)-ken.modeAng)}
@@ -719,7 +747,7 @@ function mkCatch(){
 }
 function setMode(i){
   mk.on=i===4; mk.cup='big'; mk.switchAt=-1; mk.count=0; mk.counted=true; mkUI(false);
-  document.getElementById('hint').textContent=i===4?HINTS_MK:HINTS[i];
+  document.getElementById('hint').textContent=i===4?HINTS_MK:i===5?HINTS_FK:HINTS[i];
   ken.mode=i; ken.modeTarget=ken.modeAng+wrap(MODES[i].ang-ken.modeAng); ken.tiltT=0;
   document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on',+b.dataset.m===i));
 }
@@ -732,7 +760,7 @@ const kneeDown=()=>{
     mk.switchAt=simT; mk.armed=false; mk.counted=false; mk.touchT=0; return;
   }
   if(!knee.charging){knee.charging=true;knee.ct=0;knee.pullT=-1}};
-const kneeUp=()=>{if(knee.charging){knee.charging=false;knee.amp=kneeAmp();knee.drift=(Math.random()*2-1)*0.045*knee.amp;knee.from=knee.off;knee.pullT=0}};
+const kneeUp=()=>{if(knee.charging){knee.charging=false;knee.style=ken.mode===5?'furi':'pull';knee.snapped=false;knee.amp=kneeAmp();knee.drift=(Math.random()*2-1)*0.045*knee.amp;knee.from=knee.off;knee.pullT=0}};
 window.addEventListener('keydown',e=>{
   if(e.repeat&&e.code==='Space'){e.preventDefault();return}
   const k=e.key.toLowerCase();
@@ -741,7 +769,7 @@ window.addEventListener('keydown',e=>{
   else if(k==='d'||k==='arrowright')input.right=true;
   else if(k==='s'||k==='arrowdown')ken.tiltT=0;
   else if(k==='r')resetBall();
-  else if('12345'.includes(k)&&k)setMode(+k-1);
+  else if('123456'.includes(k)&&k)setMode(+k-1);
 });
 window.addEventListener('keyup',e=>{
   const k=e.key.toLowerCase();
@@ -845,7 +873,7 @@ document.getElementById('start').addEventListener('click',()=>{
   say('けん玉を持っている。それだけだ。',4);
 });
 // テスト・デバッグ用
-window.__kendama={mkSetCup,ARM_DIR,handG,mk,ball,hand,input,ken,P,knee,setMode,kneeDown,kneeUp,resetBall,step,get simT(){return simT},events,done};
+window.__kendama={FURI,fk,mkSetCup,ARM_DIR,handG,mk,ball,hand,input,ken,P,knee,setMode,kneeDown,kneeUp,resetBall,step,get simT(){return simT},events,done};
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
 }
 </script>
