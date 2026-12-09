@@ -176,9 +176,10 @@ const CUPS=[
 CUPS.forEach(c=>c.Rc=(c.a*c.a+c.depth*c.depth)/(2*c.depth));
 const MODES=[{name:'けん',ang:0},{name:'大皿',ang:-Math.PI/2},{name:'小皿',ang:Math.PI/2},{name:'中皿',ang:Math.PI},{name:'もしかめ',ang:-Math.PI/2},{name:'ふりけん',ang:0}];
 // ふりけん：玉を横に振り出して弧を描かせ、回転しながら落ちてくる玉をけん先で受ける
-const FURI={side:0.03,assist:0.75,jitter:0.1};
+const FURI={side:0.03,assist:0.75,jitter:0.06};
 const fk={count:0,streak:0};
 // もしかめ：大皿と中皿を交互に。持ち替えは自動、手は皿が同じ場所に来るようにずらす
+let KR=13;
 const mk={on:false,cup:'big',offx:0,offy:0,switchAt:-1,count:0,best:0,touchT:0,counted:true,amp:0.12,assist:0};
 
 /* ================= 状態 ================= */
@@ -329,8 +330,7 @@ function kenStep(dt){
     if(!knee.snapped&&t>0.04&&!taut&&ball.vy>0.3&&ball.state==='free'){
       knee.snapped=true;
       // 落ちてくるまでに、ちょうど1回転して穴が下を向くくらいの回転（手首の感覚。毎回少しぶれる）
-      const yt=input.ty+SPK_T.y+R, D=ball.vy*ball.vy+2*G*(ball.y-yt);
-      if(D>0){const T=(ball.vy+Math.sqrt(D))/G; ball.w=-(TAU+wrap(ball.phi-ken.modeTarget))/T*(1+(Math.random()*2-1)*F.jitter)}
+      snapSpin(true,F.jitter);
     }
   }
   else if(knee.pullT>=0){
@@ -341,11 +341,12 @@ function kenStep(dt){
   }
   // 手はバネのように目標を追う（腕の重さ）
   // 玉が皿から離れた瞬間に持ち替える
+  if(pendingMode>=0&&(CUPS.every(c=>simT-(lastTouch[c.id]??-9)>0.05)||simT-pendingAt>0.4)){const m=pendingMode;pendingMode=-1;setMode(m)}
   if(mk.switchAt>=0){
     if(simT-mk.switchAt>0.05&&simT-(lastTouch[mk.cup]??-9)>0.06){mk.switchAt=-1;mkSetCup(mk.cup==='big'?'base':'big');mk.armed=true}
     else if(simT-mk.switchAt>0.35)mk.switchAt=-1;
   }
-  const kr=Math.min(1,dt*(mk.on?16:9));
+  const kr=Math.min(1,dt*(mk.on?16:KR));
   mk.offx+=((mk.on&&mk.cup==='big'?-0.05:0)-mk.offx)*kr; mk.offy+=((mk.on&&mk.cup==='base'?-0.037:0)-mk.offy)*kr;
   // もしかめ中は、手が少しだけ玉の下へ寄っていく（やさしい補助）
   const fkA=ken.mode===5&&!ball.ghost&&ball.state==='free'&&ball.y>P.hy+0.1;
@@ -532,8 +533,8 @@ function events(dt){
   const kv=velAt(ball.x,ball.y), rel=Math.hypot(ball.vx-kv.x,ball.vy-kv.y);
   let holding=false;
   for(const c of CUPS){
-    const touching=ball.state==='free'&&!ball.ghost&&simT-(lastTouch[c.id]??-9)<0.06;
-    if(touching&&rel<0.35){cupT[c.id]+=dt;holding=true}else{cupT[c.id]=0;cupLanded[c.id]=false}
+    const held=cupT[c.id]>0, touching=ball.state==='free'&&!ball.ghost&&simT-(lastTouch[c.id]??-9)<(held?0.15:0.06);
+    if(touching&&rel<(held?1.0:0.35)){cupT[c.id]+=dt;holding=true}else{cupT[c.id]=0;cupLanded[c.id]=false}
     if(cupT[c.id]>0.35&&!cupLanded[c.id]){cupLanded[c.id]=true;if(!mk.on)onLand(c.id)}
   }
   if(cupT.big>=5&&!done.has('balance')){complete('balance');toast('無','大皿の上で5秒。何も考えなかった（たぶん）');say('5秒間、あなたは何者でもなかった。')}
@@ -745,14 +746,29 @@ function mkCatch(){
   if(mk.count%10===0){sfx.clap(6);react(0.7)}
   if(mk.count>=10&&!done.has('moshikame')){complete('moshikame');toast('もしかめ','10回。かめに一歩近づいた')}
 }
+// 空中の玉に手首（糸）で回転をかけ、けん先に着くころ穴が下を向くようにする
+function snapSpin(fullTurn,jit){
+  const yt=input.ty+SPK_T.y+R, D=ball.vy*ball.vy+2*G*(ball.y-yt);
+  if(D<=0)return;
+  const T=(ball.vy+Math.sqrt(D))/G, need=-(fullTurn?TAU:0)-wrap(ball.phi-ken.modeTarget);
+  const damp=0.25*T/(1-Math.exp(-0.25*T)); // 空気で回転が少しずつ弱まる分を見込む
+  ball.w=need/T*damp*(1+(Math.random()*2-1)*jit)+(fullTurn?0:(Math.random()*2-1)*0.2/T);
+}
+// 皿の上の玉を投げた直後に持ち替えたときは、玉が皿から離れるまで回転を待つ
+let pendingMode=-1, pendingAt=0;
 function setMode(i){
+  const onCup=ball.state==='free'&&!ball.ghost&&CUPS.some(c=>simT-(lastTouch[c.id]??-9)<0.05);
+  if(i!==4&&i!==5&&ken.mode!==4&&knee.pullT>=0&&knee.pullT<0.3&&onCup){pendingMode=i;pendingAt=simT;return}
+  pendingMode=-1;
+  const airborne=ball.state==='free'&&!ball.ghost&&ball.y>P.hy+0.04&&ken.mode!==0&&ken.mode!==5;
   mk.on=i===4; mk.cup='big'; mk.switchAt=-1; mk.count=0; mk.counted=true; mkUI(false);
   document.getElementById('hint').textContent=i===4?HINTS_MK:i===5?HINTS_FK:HINTS[i];
   ken.mode=i; ken.modeTarget=ken.modeAng+wrap(MODES[i].ang-ken.modeAng); ken.tiltT=0;
+  if(i===0&&airborne)snapSpin(false,0); // 皿から投げてけんに持ち替えたとき（日本一周の最後など）
   document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on',+b.dataset.m===i));
 }
 document.querySelectorAll('#modes button').forEach(b=>b.addEventListener('click',e=>{setMode(+b.dataset.m);b.blur()}));
-const kneeAmp=()=>Math.min(ken.mode===1||ken.mode===2||ken.mode===4?0.225:0.26,0.12+0.14*Math.min(1,knee.ct/0.9));
+const kneeAmp=()=>Math.min(ken.mode===1||ken.mode===2||ken.mode===4?0.225:0.26,Math.min(0.05+0.6*knee.ct,0.12+0.14*Math.min(1,knee.ct/0.9))); // 軽くトンと押せば小さく投げられる
 const kneeDown=()=>{
   if(mk.on&&!ball.ghost&&ball.state==='free'&&simT-(lastTouch[mk.cup]??-9)<0.1&&(knee.pullT<0||knee.pullT>0.2)){
     // もしかめのトス：ためずに、軽く弾く
@@ -873,7 +889,7 @@ document.getElementById('start').addEventListener('click',()=>{
   say('けん玉を持っている。それだけだ。',4);
 });
 // テスト・デバッグ用
-window.__kendama={FURI,fk,mkSetCup,ARM_DIR,handG,mk,ball,hand,input,ken,P,knee,setMode,kneeDown,kneeUp,resetBall,step,get simT(){return simT},events,done};
+window.__kendama={setKR:v=>KR=v,counts,FURI,fk,mkSetCup,ARM_DIR,handG,mk,ball,hand,input,ken,P,knee,setMode,kneeDown,kneeUp,resetBall,step,get simT(){return simT},events,done};
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
 }
 </script>
