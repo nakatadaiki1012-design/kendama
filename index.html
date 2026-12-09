@@ -134,7 +134,7 @@ body{background:#f3c99a;color:var(--ink);font:15px/1.5 "Zen Kaku Gothic New",sys
     <h1>無表情けん玉</h1>
     <p>夕暮れの畳の上。あなたの腕は少し長い。<br>審査員と観客が、静かに見ている。</p>
     <ul class="desk-only">
-      <li><span>マウス</span><span>手を動かす（玉は本物っぽく揺れる）</span></li>
+      <li><span>マウス</span><span>手を動かす（投げた玉は毎回少し横に流れるので、迎えに行く）</span></li>
       <li><span>スペース</span><span>長押しでしゃがみ、離すと「ひざ」で引き上げ。長いほど高く飛ぶ（皿は中くらい、けんは最大）</span></li>
       <li><span>A / D・ホイール</span><span>けん玉を傾けてバランス</span></li>
       <li><span>1〜4</span><span>持ち方：けん／大皿／小皿／中皿</span></li>
@@ -176,6 +176,7 @@ const CUPS=[
 CUPS.forEach(c=>c.Rc=(c.a*c.a+c.depth*c.depth)/(2*c.depth));
 const MODES=[{name:'けん',ang:0},{name:'大皿',ang:-Math.PI/2},{name:'小皿',ang:Math.PI/2},{name:'中皿',ang:Math.PI},{name:'もしかめ',ang:-Math.PI/2},{name:'ふりけん',ang:0}];
 // ふりけん：玉を横に振り出して弧を描かせ、回転しながら落ちてくる玉をけん先で受ける
+const DRIFT={min:0.05,max:0.11,k:[0.6,1,2,1.4]}; // 投げたときの横流れ (m/s)、技ごとの倍率
 const FURI={side:0.03,assist:0.75,jitter:0.06};
 const fk={count:0,streak:0};
 // もしかめ：大皿と中皿を交互に。持ち替えは自動、手は皿が同じ場所に来るようにずらす
@@ -335,6 +336,12 @@ function kenStep(dt){
   }
   else if(knee.pullT>=0){
     knee.pullT+=dt; const t=knee.pullT;
+    // 玉は毎回まっすぐ上がるとは限らない。糸がゆるんだ瞬間、少し横に流れる → 手で迎えに行く
+    if(!knee.snapped&&t>0.04&&!taut&&ball.vy>0.3&&ball.state==='free'&&!mk.on&&ken.mode<=3){
+      knee.snapped=true;
+      const sgn=Math.random()<0.5?-1:1;
+      ball.vx+=sgn*DRIFT.k[ken.mode]*Math.min(1,knee.amp/0.2)**2*(DRIFT.min+(DRIFT.max-DRIFT.min)*Math.random());
+    }
     if(t<0.09){knee.off=knee.from+(knee.amp-knee.from)*sm(t/0.09);knee.offx=knee.drift*sm(t/0.09)}
     else if(t<0.5){const k=sm((t-0.09)/0.41);knee.off=knee.amp*(1-k);knee.offx=knee.drift*(1-k)}
     else{knee.off=0;knee.offx=0;knee.pullT=-1}
@@ -731,7 +738,7 @@ window.addEventListener('pointerup',e=>{if(touchLast&&e.pointerId===touchLast.id
 window.addEventListener('wheel',e=>{ken.tiltT=clamp(ken.tiltT-e.deltaY*0.0012,-1.05,1.05)},{passive:true});
 const HINTS_FK='ふりけん：スペース／ひざを長押し（ゲージ真ん中〜最大）→離すと、玉が回転しながら高く上がる。落ちてくる玉の真下へ、マウスでけん先を運ぶ。';
 const HINTS_MK='もしかめ：まず玉を大皿に乗せる（スペース／ひざを長押し→離す）。乗ったら軽くトン、トン。皿は自動で大皿⇄中皿に持ち替わる。マウスは玉の真下に。';
-const HINTS=['コツ：ゲージが真ん中を少し越えたら離す。穴が下を向いていれば刺さる。','コツ：Rで玉の揺れを止める → スペースを約0.6秒（ゲージ真ん中）押して離す → 手は動かさず待つ。','コツ：大皿と同じ。Rで揺れを止め、ゲージ真ん中で離して、じっと待つ。','コツ：ゲージ最大まで長押し。中皿は高いところにある。'];
+const HINTS=['コツ：ゲージが真ん中を少し越えたら離す。玉は少し横に流れるので、マウスでけん先を玉の真下へ。穴が下を向いていれば刺さる。','コツ：Rで揺れを止め、ゲージ真ん中で離す。玉は毎回少し左右に流れるので、マウスで皿を玉の下へ迎えに行く。','コツ：大皿と同じ。小皿は小さいので、流れた玉を素早く追いかけて受ける。','コツ：ゲージ最大まで長押し。中皿は高いところにある。流れた玉の下へ手を運ぶ。'];
 function mkSetCup(c){mk.cup=c;ken.modeTarget=ken.modeAng+wrap((c==='big'?-Math.PI/2:Math.PI)-ken.modeAng)}
 const MK_LINES={3:'3回。かめはまだ遠い。',5:'5回。観客の一人が、首でリズムをとり始めた。',10:'10回。もしもし。誰も返事をしない。',20:'20回。審査員の口が、わずかに動いた気がする。',30:'30回。うさぎはもう寝ている。',50:'50回。あなたは、かめを追い越した。'};
 function mkUI(pop){
@@ -889,7 +896,7 @@ document.getElementById('start').addEventListener('click',()=>{
   say('けん玉を持っている。それだけだ。',4);
 });
 // テスト・デバッグ用
-window.__kendama={setKR:v=>KR=v,counts,FURI,fk,mkSetCup,ARM_DIR,handG,mk,ball,hand,input,ken,P,knee,setMode,kneeDown,kneeUp,resetBall,step,get simT(){return simT},events,done};
+window.__kendama={DRIFT,setKR:v=>KR=v,counts,FURI,fk,mkSetCup,ARM_DIR,handG,mk,ball,hand,input,ken,P,knee,setMode,kneeDown,kneeUp,resetBall,step,get simT(){return simT},events,done};
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
 }
 </script>
