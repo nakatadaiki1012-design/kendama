@@ -59,7 +59,7 @@ body{background:#f3c99a;color:var(--ink);font:15px/1.5 "Zen Kaku Gothic New",sys
 .toast .big{font:900 clamp(40px,7vw,76px)/1 "Zen Old Mincho",serif;color:var(--red);text-shadow:0 2px 0 #fbecd3,0 0 18px rgba(251,236,211,.9)}
 .toast .small{font:600 16px "Zen Old Mincho",serif;margin-top:8px;text-shadow:0 0 6px #fbecd3}
 .pad{position:fixed;z-index:2;left:0;right:0;bottom:calc(12px + env(safe-area-inset-bottom,0px));display:none;justify-content:center;gap:10px;padding-inline:16px}
-.pad button{min-width:64px;min-height:52px;font-size:18px;touch-action:none}
+.pad button{min-width:56px;min-height:52px;font-size:18px;touch-action:none}
 .pad #knee{min-width:120px;background:var(--ink);color:#fbefdc}
 .pad button.down{transform:translateY(2px);filter:brightness(.92)}
 .intro{position:fixed;z-index:5;inset:0;display:grid;place-items:center;background:rgba(244,214,170,.55);backdrop-filter:blur(2px);padding:16px}
@@ -93,6 +93,8 @@ body{background:#f3c99a;color:var(--ink);font:15px/1.5 "Zen Kaku Gothic New",sys
  .tl{width:40vw}
  #missions li:not(.now){display:none}
  .hint{font-size:11.5px;max-width:56vw}
+ .hint{transition:opacity .6s}
+ .hint.gone{opacity:0;pointer-events:none}
 }
 </style>
 </head>
@@ -124,6 +126,7 @@ body{background:#f3c99a;color:var(--ink);font:15px/1.5 "Zen Kaku Gothic New",sys
   <button id="tl" aria-label="左に傾ける">↺</button>
   <button id="knee">ひざ</button>
   <button id="tr2" aria-label="右に傾ける">↻</button>
+  <button id="rst" aria-label="玉を戻す">戻す</button>
 </div>
 
 <div id="mkc" class="mkc" hidden><b id="mkn">0</b>回<small>最高 <span id="mkb">0</span>回</small></div>
@@ -135,7 +138,7 @@ body{background:#f3c99a;color:var(--ink);font:15px/1.5 "Zen Kaku Gothic New",sys
     <p>夕暮れの畳の上。あなたの腕は少し長い。<br>審査員と観客が、静かに見ている。</p>
     <ul class="desk-only">
       <li><span>マウス</span><span>手を動かす（風で玉が流される。審査員の髪で風向きがわかる）</span></li>
-      <li><span>スペース</span><span>長押しでしゃがみ、離すと「ひざ」で引き上げ。長いほど高く飛ぶ（皿は中くらい、けんは最大）</span></li>
+      <li><span>スペース</span><span>長押しでしゃがみ、離すと「ひざ」で引き上げ。長いほど高く飛ぶ（大皿・小皿・けんはゲージ真ん中すこし上、中皿は最大）</span></li>
       <li><span>A / D・ホイール</span><span>けん玉を傾けてバランス</span></li>
       <li><span>1〜4</span><span>持ち方：けん／大皿／小皿／中皿</span></li>
       <li><span>5</span><span>もしかめ：スペースをトン、トンで大皿⇄中皿</span></li>
@@ -145,6 +148,7 @@ body{background:#f3c99a;color:var(--ink);font:15px/1.5 "Zen Kaku Gothic New",sys
       <li><span>画面をなぞる</span><span>手を動かす</span></li>
       <li><span>ひざ</span><span>押して、離すと引き上げ。長押しほど高く</span></li>
       <li><span>↺ ↻</span><span>押している間、傾く</span></li>
+      <li><span>戻す</span><span>玉の揺れを止めて、ぶら下げ直す</span></li>
     </ul>
     <button id="start">はじめる</button>
     <div class="tip">コツ：玉が落ちてくる瞬間、手を少し下げて受け止める。けんは、玉の穴が真下を向いているときだけ入る。</div>
@@ -791,9 +795,9 @@ window.addEventListener('pointermove',e=>{
 stage.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse')touchLast={id:e.pointerId,x:e.clientX,y:e.clientY}});
 window.addEventListener('pointerup',e=>{if(touchLast&&e.pointerId===touchLast.id)touchLast=null});
 window.addEventListener('wheel',e=>{ken.tiltT=clamp(ken.tiltT-e.deltaY*0.0012,-1.05,1.05)},{passive:true});
-const HINTS_FK='ふりけん：スペース／ひざを長押し（ゲージ真ん中〜最大）→離すと、玉が回転しながら高く上がる。落ちてくる玉の真下へ、マウスでけん先を運ぶ。';
-const HINTS_MK='もしかめ：まず玉を大皿に乗せる（スペース／ひざを長押し→離す）。乗ったら軽くトン、トン。皿は自動で大皿⇄中皿に持ち替わる。マウスは玉の真下に。';
-const HINTS=['コツ：ゲージが真ん中を少し越えたら離す。風で玉が流される（審査員の髪がなびく方へ）。マウスでけん先を玉の真下へ。穴が下を向いていれば刺さる。','コツ：Rで揺れを止め、ゲージ真ん中で離す。風で玉が流される。ためている間に審査員の髪を見れば、風向きがわかる。','コツ：大皿と同じ。小皿は小さいので、流れた玉を素早く追いかけて受ける。','コツ：ゲージ最大まで長押し。中皿は高いところにある。流れた玉の下へ手を運ぶ。'];
+const HINTS_FK='ふりけん：スペース／ひざを長押し（ゲージ真ん中〜最大）→離すと、玉が回転しながら高く上がる。落ちてくる玉の真下へ、けん先を運ぶ。';
+const HINTS_MK='もしかめ：まず玉を大皿に乗せる（スペース／ひざを長押し→離す）。乗ったら軽くトン、トン。皿は自動で大皿⇄中皿に持ち替わる。手は玉の真下に。';
+const HINTS=['コツ：ゲージが真ん中を少し越えたら離す。風で玉が流される（審査員の髪がなびく方へ）。手を動かして、けん先を玉の真下へ。穴が下を向いていれば刺さる。','コツ：Rで揺れを止め、ゲージ真ん中で離す。風で玉が流される。ためている間に審査員の髪を見れば、風向きがわかる。','コツ：大皿と同じ。小皿は小さいので、流れた玉を素早く追いかけて受ける。','コツ：ゲージ最大まで長押し。中皿は高いところにある。流れた玉の下へ手を運ぶ。'];
 function mkSetCup(c){mk.cup=c;ken.modeTarget=ken.modeAng+wrap((c==='big'?-Math.PI/2:Math.PI)-ken.modeAng)}
 const MK_LINES={3:'3回。かめはまだ遠い。',5:'5回。観客の一人が、首でリズムをとり始めた。',10:'10回。もしもし。誰も返事をしない。',20:'20回。審査員の口が、わずかに動いた気がする。',30:'30回。うさぎはもう寝ている。',50:'50回。あなたは、かめを追い越した。'};
 function mkUI(pop){
@@ -817,7 +821,7 @@ function snapSpin(fullTurn,jit){
   ball.w=need/T*damp*(1+(Math.random()*2-1)*jit)+(fullTurn?0:(Math.random()*2-1)*0.2/T);
 }
 // 皿の上の玉を投げた直後に持ち替えたときは、玉が皿から離れるまで回転を待つ
-let pendingMode=-1, pendingAt=0;
+let pendingMode=-1, pendingAt=0, hintTimer=0;
 function setMode(i){
   const onCup=ball.state==='free'&&!ball.ghost&&CUPS.some(c=>simT-(lastTouch[c.id]??-9)<0.05);
   if(i!==4&&i!==5&&ken.mode!==4&&knee.pullT>=0&&knee.pullT<0.3&&onCup){pendingMode=i;pendingAt=simT;return}
@@ -825,6 +829,8 @@ function setMode(i){
   const airborne=ball.state==='free'&&!ball.ghost&&ball.y>P.hy+0.04&&ken.mode!==0&&ken.mode!==5;
   mk.on=i===4; mk.cup='big'; mk.switchAt=-1; mk.count=0; mk.counted=true; mkUI(false);
   document.getElementById('hint').textContent=i===4?HINTS_MK:i===5?HINTS_FK:HINTS[i];
+  // せまい画面では、コツは数秒で消える（けん玉が隠れないように）。持ち方ボタンを押すとまた出る
+  {const h=document.getElementById('hint');h.classList.remove('gone');clearTimeout(hintTimer);hintTimer=setTimeout(()=>h.classList.add('gone'),7000)}
   ken.mode=i; ken.modeTarget=ken.modeAng+wrap(MODES[i].ang-ken.modeAng); ken.tiltT=0;
   if(i===0&&airborne)snapSpin(false,0); // 皿から投げてけんに持ち替えたとき（日本一周の最後など）
   document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on',+b.dataset.m===i));
@@ -862,6 +868,9 @@ const hold=(id,on,off)=>{const b=document.getElementById(id);
 hold('knee',kneeDown,kneeUp);
 hold('tl',()=>input.left=true,()=>input.left=false);
 hold('tr2',()=>input.right=true,()=>input.right=false);
+document.getElementById('rst').addEventListener('click',e=>{resetBall();e.currentTarget.blur()});
+// 画面から離れたら、押しっぱなしを解除
+window.addEventListener('blur',()=>{input.left=input.right=false;if(knee.charging){knee.charging=false;knee.off=0;knee.ct=0}});
 
 /* ================= 描画 ================= */
 const tmp=new THREE.Vector3(), tmp2=new THREE.Vector3(), up=new THREE.Vector3(0,1,0);
@@ -952,6 +961,8 @@ function boot(data){
 window.claude?.hot?.snapshot?.(()=>({done:[...done]}));
 document.getElementById('start').addEventListener('click',()=>{
   sfx.init(); document.getElementById('intro').hidden=true; running=true; last=performance.now();
+  // 開始時、手はマウスの位置から静かに始まる（ボタンを押した位置へ急に動いて玉が暴れないように）
+  Object.assign(hand,{x:input.tx,y:input.ty,vx:0,vy:0}); Object.assign(P,{hx:hand.x,hy:hand.y,vx:0,vy:0,om:0}); resetBall(); setMode(ken.mode);
   say('けん玉を持っている。それだけだ。',4);
 });
 // テスト・デバッグ用
