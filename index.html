@@ -52,6 +52,8 @@ body{background:#f3c99a;color:var(--ink);font:15px/1.5 "Zen Kaku Gothic New",sys
 .modes button.on kbd{opacity:.8}
 .sub{position:fixed;z-index:2;left:50%;transform:translateX(-50%);bottom:calc(64px + env(safe-area-inset-bottom,0px));width:min(680px,calc(100% - 32px));text-align:center;font:600 clamp(17px,2.4vw,22px)/1.5 "Zen Old Mincho",serif;color:#24180f;text-shadow:0 0 6px #fbecd3,0 0 2px #fbecd3;pointer-events:none;transition:opacity .6s;opacity:0}
 .sub.show{opacity:1}
+.why{position:fixed;z-index:2;left:50%;transform:translateX(-50%);bottom:calc(112px + env(safe-area-inset-bottom,0px));width:max-content;max-width:calc(100% - 32px);background:var(--ink);color:#fbefdc;border-radius:999px;padding:5px 14px;font-size:13.5px;font-weight:700;pointer-events:none;transition:opacity .4s;opacity:0;text-align:center}
+.why.show{opacity:.92}
 .help{position:fixed;z-index:2;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));width:max-content;max-width:calc(100% - 32px);background:var(--paper);border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:12.5px;pointer-events:none;text-align:center}
 .help b{color:var(--red)}
 .toast{position:fixed;z-index:3;left:50%;top:calc(17% + env(safe-area-inset-top,0px));transform:translate(-50%,-50%) scale(.96);text-align:center;pointer-events:none;opacity:0;transition:opacity .35s,transform .6s}
@@ -78,6 +80,7 @@ body{background:#f3c99a;color:var(--ink);font:15px/1.5 "Zen Kaku Gothic New",sys
  .help{display:none}
  #stage{cursor:auto}
  .sub{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+ .why{bottom:calc(150px + env(safe-area-inset-bottom,0px))}
  .desk-only{display:none}
  .intro ul.touch-only{display:grid}
  .intro ul.desk-only{display:none}
@@ -121,6 +124,7 @@ body{background:#f3c99a;color:var(--ink);font:15px/1.5 "Zen Kaku Gothic New",sys
 </div>
 
 <div id="sub" class="sub"></div>
+<div id="why" class="why"></div>
 <div class="help"><b>マウス</b> 手を動かす　<b>スペース</b> 長押し→離すで「ひざ」　<b>A / D・ホイール</b> 傾ける　<b>S</b> まっすぐ　<b>R</b> 玉を戻す　<b>5</b> もしかめ　<b>6</b> ふりけん</div>
 <div class="pad" id="pad">
   <button id="tl" aria-label="左に傾ける">↺</button>
@@ -138,8 +142,8 @@ body{background:#f3c99a;color:var(--ink);font:15px/1.5 "Zen Kaku Gothic New",sys
     <p>夕暮れの畳の上。あなたの腕は少し長い。<br>審査員と観客が、静かに見ている。</p>
     <ul class="desk-only">
       <li><span>マウス</span><span>手を動かす（風で玉が流される。審査員の髪で風向きがわかる）</span></li>
-      <li><span>スペース</span><span>長押しでしゃがみ、離すと「ひざ」で引き上げ。長いほど高く飛ぶ（大皿・小皿・けんはゲージ真ん中すこし上、中皿は最大）</span></li>
-      <li><span>A / D・ホイール</span><span>けん玉を傾けてバランス</span></li>
+      <li><span>スペース</span><span>長押しでしゃがみ、離すと「ひざ」で引き上げ。長いほど高く飛ぶ（大皿・小皿・けんはゲージ真ん中すこし上。上げすぎると、はねる。中皿だけ最大）</span></li>
+      <li><span>A / D・ホイール</span><span>けん玉を傾ける。皿に乗せたあと突風が来たら、髪がなびくのと逆へ傾けて耐える</span></li>
       <li><span>1〜4</span><span>持ち方：けん／大皿／小皿／中皿</span></li>
       <li><span>5</span><span>もしかめ：スペースをトン、トンで大皿⇄中皿</span></li>
       <li><span>6</span><span>ふりけん：玉を回して投げ上げ、けんで刺す</span></li>
@@ -147,7 +151,7 @@ body{background:#f3c99a;color:var(--ink);font:15px/1.5 "Zen Kaku Gothic New",sys
     <ul class="touch-only">
       <li><span>画面をなぞる</span><span>手を動かす</span></li>
       <li><span>ひざ</span><span>押して、離すと引き上げ。長押しほど高く</span></li>
-      <li><span>↺ ↻</span><span>押している間、傾く</span></li>
+      <li><span>↺ ↻</span><span>押している間、傾く。突風が来たら、髪がなびくのと逆へ</span></li>
       <li><span>戻す</span><span>玉の揺れを止めて、ぶら下げ直す</span></li>
     </ul>
     <button id="start">はじめる</button>
@@ -180,13 +184,15 @@ const CUPS=[
 CUPS.forEach(c=>c.Rc=(c.a*c.a+c.depth*c.depth)/(2*c.depth));
 const MODES=[{name:'けん',ang:0},{name:'大皿',ang:-Math.PI/2},{name:'小皿',ang:Math.PI/2},{name:'中皿',ang:Math.PI},{name:'もしかめ',ang:-Math.PI/2},{name:'ふりけん',ang:0}];
 // ふりけん：玉を横に振り出して弧を描かせ、回転しながら落ちてくる玉をけん先で受ける
-const wind={v:0,target:0,next:null,relT:-9}; // 風：玉を流し、審査員の髪もなびかせる
+const wind={v:0,target:0,next:null,relT:-9,h:0,gust:false,gustAt:-1,gustEnd:0,push:4.5};
+const thr={on:false,t:0,mode:0,apex:-9,dx:null}; // 投げの記録（失敗の理由を伝えるため） // 風：玉を流し、審査員の髪もなびかせる
 function windPick(){
   if(ken.mode>3||mk.on){wind.next=null;wind.target=0;return}
   const sgn=Math.random()<0.5?-1:1, r=Math.random();
   wind.next={sgn,r}; wind.target=sgn*(0.45+0.55*r); wind.relT=1e9;
 }
-const DRIFT={min:0.05,max:0.11,k:[0.6,1,2,1.4]}; // 投げたときの横流れ (m/s)、技ごとの倍率
+const HARD={v0:2.05,k:5,side:6};
+const DRIFT={min:0.05,max:0.11,k:[0.6,1,1.6,1.4]}; // 投げたときの横流れ (m/s)、技ごとの倍率
 const FURI={side:0.03,assist:0.75,jitter:0.06};
 const fk={count:0,streak:0};
 // もしかめ：大皿と中皿を交互に。持ち替えは自動、手は皿が同じ場所に来るようにずらす
@@ -227,7 +233,10 @@ function hit(nx,ny,pen,cx,cy,e,mu,tag){
   lastTouch[tag]=simT;
   if(vn>=0)return;
   if(-vn>impactMax){impactMax=-vn;impactTag=tag}
-  const ee=vn<-0.15?e:0;
+  // 皿に強く落ちすぎると、はね返って横へこぼれる（高く上げすぎ。手を下げて受ければ防げる）
+  const hard=(tag==='big'||tag==='small'||tag==='base')?Math.max(0,Math.min(-vn,-b.vy)-HARD.v0):0; // 落ちてきた玉だけ（皿で押し上げるときは別）
+  const ee=(vn<-0.15?e:0)+Math.min(0.5,HARD.k*hard);
+  if(hard>0)b.vx+=(Math.random()<0.5?-1:1)*Math.min(0.7,HARD.side*hard);
   const jn=-(1+ee)*vn*M;
   const tx=-ny, ty=nx, vt=relx*tx+rely*ty;
   let jt=-vt/(1/M+R*R/I);
@@ -356,6 +365,18 @@ function kenStep(dt){
     else if(t<0.5){const k=sm((t-0.09)/0.41);knee.off=knee.amp*(1-k);knee.offx=knee.drift*(1-k)}
     else{knee.off=0;knee.offx=0;knee.pullT=-1}
   }
+  // 風：ためている間に吹き始め、投げた少しあとに弱まる
+  if(!wind.gust&&simT-wind.relT>0.9)wind.target*=Math.exp(-dt*1.8);
+  wind.v+=(wind.target-wind.v)*Math.min(1,dt*4);
+  wind.h+=((wind.gust?wind.target:0)-wind.h)*Math.min(1,dt*2.5); // 皿の上の玉を押す風（ゆっくり強まり、ゆっくり弱まる）
+  // 皿に乗せている間も、ときどき突風が吹く → けん玉を風上へ傾けて耐える
+  if(!mk.on&&ball.state==='free'&&!ball.ghost&&(cupT.big>0.8||cupT.small>0.8||cupT.base>0.8)){
+    if(wind.gustAt<0)wind.gustAt=simT+0.6+Math.random()*1.0;
+    if(!wind.gust&&simT>wind.gustAt&&!knee.charging&&knee.pullT<0){wind.gust=true;wind.gustEnd=simT+1.6+Math.random();wind.target=(Math.random()<0.5?-1:1)*(0.55+0.45*Math.random());wind.relT=1e9}
+    if(wind.gust&&simT>wind.gustEnd){wind.gust=false;wind.relT=simT-0.9;wind.gustAt=simT+1.5+Math.random()*2}
+  }else{if(wind.gust){wind.gust=false;wind.relT=simT-0.9}wind.gustAt=-1}
+  // 投げてしばらくしても乗らなければ、失敗の理由を伝える
+  if(thr.on&&simT-thr.t>1.7)throwFail();
   // 手はバネのように目標を追う（腕の重さ）
   // 玉が皿から離れた瞬間に持ち替える
   if(pendingMode>=0&&(CUPS.every(c=>simT-(lastTouch[c.id]??-9)>0.05)||simT-pendingAt>0.4)){const m=pendingMode;pendingMode=-1;setMode(m)}
@@ -391,7 +412,14 @@ function freeStep(dt){
   const b=ball;
   b.vy-=G*dt;
   const dr=1-0.04*dt; b.vx*=dr; b.vy*=dr; b.w*=1-0.25*dt;
+  if(!b.ghost)b.vx+=wind.h*wind.push*dt;
   b.x+=b.vx*dt; b.y+=b.vy*dt; b.phi+=b.w*dt;
+  if(thr.on){
+    if(ken.mode!==thr.mode&&ken.mode!==4){thr.mode=ken.mode;thr.apex=-9;thr.dx=null;thr.sw=true} // 空中で持ち替えたら、新しい的で測り直す
+    const tw=toW(thr.mode===0||thr.mode===5?SPK_T:CUPS[thr.mode-1].P), h=b.y-tw.y;
+    if(h>thr.apex)thr.apex=h;
+    if(thr.dx===null&&b.vy<0&&thr.apex>R&&h<R+0.004)thr.dx=b.x-tw.x;
+  }
   if(!b.ghost){
     if(tryCapture())return;
     collideAll(); collideAll();
@@ -462,6 +490,8 @@ const sfx=(()=>{
 /* ================= ナレーション・ミッション ================= */
 const subEl=document.getElementById('sub');
 let subTimer=0, lastSay=0, idleNext=14;
+const whyEl=document.getElementById('why'); let whyTimer=0;
+function why(text){whyEl.textContent=text;whyEl.classList.add('show');clearTimeout(whyTimer);whyTimer=setTimeout(()=>whyEl.classList.remove('show'),3500)}
 function say(text,dur=3.6){subEl.textContent=text;subEl.classList.add('show');subTimer=dur;lastSay=simT}
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const LINES={
@@ -515,6 +545,7 @@ function complete(id){
   }
 }
 function onLand(id){
+  thr.on=false;
   if(id==='spike'&&ken.mode===5){
     lastLand=simT; counts.spike++; fk.count++;
     toast('ふりけん',`一回転して、刺さった（${fk.count}回目）`); say(pick(LINES.furi));
@@ -537,12 +568,24 @@ function onFell(){
     mk.count=0; mk.counted=true; mkUI(false); lastFail=simT; return;
   }
   if(seqI>0){seqI=0;renderMissions()}
+  if(thr.on){throwFail();lastFail=simT;return}
   const touchedCup=CUPS.some(c=>simT-(lastTouch[c.id]??-9)<1.2), touchedSpike=simT-(lastTouch.spike??-9)<1.2;
   if(simT-lastLand>1.2&&simT-lastFail>5&&(touchedCup||touchedSpike)){
     lastFail=simT; say(pick(touchedSpike&&!touchedCup?LINES.spikeFail:LINES.fail));
   }
 }
 
+function throwFail(){
+  if(!thr.on)return; thr.on=false;
+  const spike=thr.mode===0||thr.mode===5, HI=THR_HI[thr.mode];
+  let m;
+  if(thr.apex<R*1.05)m='低すぎた。もう少し長くためる。';
+  else if(thr.apex>HI&&!thr.sw)m='高すぎた。もう少し早く離す。';
+  else if(thr.dx!==null&&Math.abs(thr.dx)>(spike?0.008:0.014))m=thr.dx>0?'玉が右へ流れた。手を右へ。':'玉が左へ流れた。手を左へ。';
+  else m=spike?'穴が合わなかった。けん先を玉の真下で、静かに待つ。':'はじかれた。玉が落ちてくる瞬間、手を少し下げて受ける。';
+  thr.last=m; why(m);
+}
+const THR_HI={0:0.233,1:0.245,2:0.245,3:9,5:9};
 /* ================= 毎フレームの判定 ================= */
 const cupT={big:0,small:0,base:0}, cupLanded={big:false,small:false,base:false};
 let spikeT=0, spikeLanded=false;
@@ -779,10 +822,16 @@ function resize(){
 window.addEventListener('resize',resize); resize();
 
 const ray=new THREE.Raycaster(), ndc=new THREE.Vector2(), hitP=new THREE.Vector3(), plane=new THREE.Plane(new THREE.Vector3(0,0,1),0);
-function setTarget(x,y){input.tx=clamp(x,-0.42,0.42);input.ty=clamp(y,camY-viewHalfH+0.12,camY+viewHalfH-0.08)}
+const modesEl=document.getElementById('modes');
+function setTarget(x,y){
+  x=clamp(x,-0.42,0.42); y=clamp(y,camY-viewHalfH+0.12,camY+viewHalfH-0.08);
+  input.tx=x;input.ty=y;
+}
 let touchLast=null;
 window.addEventListener('pointermove',e=>{
   if(e.pointerType==='mouse'){
+    // ボタンや表示の上では手を動かさない（持ち方を押しに行っても玉が揺れない）
+    {const m=modesEl.getBoundingClientRect(); if(e.clientX>m.left-12&&e.clientX<m.right+12&&e.clientY>m.top-12&&e.clientY<m.bottom+12){return}}
     const r=stage.getBoundingClientRect();
     ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);
     ray.setFromCamera(ndc,camera); if(ray.ray.intersectPlane(plane,hitP))setTarget(hitP.x,hitP.y);
@@ -797,7 +846,7 @@ window.addEventListener('pointerup',e=>{if(touchLast&&e.pointerId===touchLast.id
 window.addEventListener('wheel',e=>{ken.tiltT=clamp(ken.tiltT-e.deltaY*0.0012,-1.05,1.05)},{passive:true});
 const HINTS_FK='ふりけん：スペース／ひざを長押し（ゲージ真ん中〜最大）→離すと、玉が回転しながら高く上がる。落ちてくる玉の真下へ、けん先を運ぶ。';
 const HINTS_MK='もしかめ：まず玉を大皿に乗せる（スペース／ひざを長押し→離す）。乗ったら軽くトン、トン。皿は自動で大皿⇄中皿に持ち替わる。手は玉の真下に。';
-const HINTS=['コツ：ゲージが真ん中を少し越えたら離す。風で玉が流される（審査員の髪がなびく方へ）。手を動かして、けん先を玉の真下へ。穴が下を向いていれば刺さる。','コツ：Rで揺れを止め、ゲージ真ん中で離す。風で玉が流される。ためている間に審査員の髪を見れば、風向きがわかる。','コツ：大皿と同じ。小皿は小さいので、流れた玉を素早く追いかけて受ける。','コツ：ゲージ最大まで長押し。中皿は高いところにある。流れた玉の下へ手を運ぶ。'];
+const HINTS=['コツ：ゲージが真ん中を少し越えたら離す。風で玉が流される（審査員の髪がなびく方へ）。手を動かして、けん先を玉の真下へ。穴が下を向いていれば刺さる。','コツ：Rで揺れを止め、ゲージ真ん中で離す。風で玉が流される。ためている間に審査員の髪を見れば、風向きがわかる。赤まで上げると、はねてこぼれる。乗せたあとの突風は、髪と逆へ傾けて（A/D）耐える。','コツ：大皿と同じ。小皿は小さいので、流れた玉を素早く追いかけて受ける。','コツ：ゲージ最大まで長押し。中皿は高いところにある。流れた玉の下へ手を運ぶ。'];
 function mkSetCup(c){mk.cup=c;ken.modeTarget=ken.modeAng+wrap((c==='big'?-Math.PI/2:Math.PI)-ken.modeAng)}
 const MK_LINES={3:'3回。かめはまだ遠い。',5:'5回。観客の一人が、首でリズムをとり始めた。',10:'10回。もしもし。誰も返事をしない。',20:'20回。審査員の口が、わずかに動いた気がする。',30:'30回。うさぎはもう寝ている。',50:'50回。あなたは、かめを追い越した。'};
 function mkUI(pop){
@@ -836,7 +885,7 @@ function setMode(i){
   document.querySelectorAll('#modes button').forEach(b=>b.classList.toggle('on',+b.dataset.m===i));
 }
 document.querySelectorAll('#modes button').forEach(b=>b.addEventListener('click',e=>{setMode(+b.dataset.m);b.blur()}));
-const kneeAmp=()=>Math.min(ken.mode===1||ken.mode===2||ken.mode===4?0.225:0.26,Math.min(0.05+0.6*knee.ct,0.12+0.14*Math.min(1,knee.ct/0.9))); // 軽くトンと押せば小さく投げられる
+const kneeAmp=()=>Math.min(ken.mode===4?0.225:0.26,Math.min(0.05+0.6*knee.ct,0.12+0.14*Math.min(1,knee.ct/0.9))); // 軽くトンと押せば小さく投げられる
 const kneeDown=()=>{
   if(mk.on&&!ball.ghost&&ball.state==='free'&&simT-(lastTouch[mk.cup]??-9)<0.1&&(knee.pullT<0||knee.pullT>0.2)){
     // もしかめのトス：ためずに、軽く弾く
@@ -844,7 +893,7 @@ const kneeDown=()=>{
     mk.switchAt=simT; mk.armed=false; mk.counted=false; mk.touchT=0; return;
   }
   if(!knee.charging){knee.charging=true;knee.ct=0;knee.pullT=-1;windPick()}};
-const kneeUp=()=>{if(knee.charging){knee.charging=false;wind.relT=simT;knee.style=ken.mode===5?'furi':'pull';knee.snapped=false;knee.amp=kneeAmp();knee.drift=(Math.random()*2-1)*0.045*knee.amp;knee.from=knee.off;knee.pullT=0}};
+const kneeUp=()=>{if(knee.charging){knee.charging=false;wind.relT=simT;if(!mk.on&&ball.state==='free'){Object.assign(thr,{on:true,t:simT,mode:ken.mode,apex:-9,dx:null,sw:false});whyEl.classList.remove('show')}knee.style=ken.mode===5?'furi':'pull';knee.snapped=false;knee.amp=kneeAmp();if(ball.state==='free'&&!ball.ghost&&CUPS.some(c=>simT-(lastTouch[c.id]??-9)<0.05))knee.amp=Math.min(knee.amp,0.18+knee.off); /* 皿から皿へは、強く押しても軽いトスになる */knee.drift=(Math.random()*2-1)*0.045*knee.amp;knee.from=knee.off;knee.pullT=0}};
 window.addEventListener('keydown',e=>{
   if(e.repeat&&e.code==='Space'){e.preventDefault();return}
   const k=e.key.toLowerCase();
@@ -915,8 +964,6 @@ function render(dt){
   armMesh=new THREE.Mesh(new THREE.TubeGeometry(sub(0.1,1),24,0.022,14,false),suit); scene.add(armMesh);
   const tan=curve.getTangent(0.1); cuff.position.copy(curve.getPoint(0.1)); cuff.quaternion.setFromUnitVectors(up,tan);
   // 風：ためている間に吹き始め、投げた少しあとに弱まる
-  if(simT-wind.relT>0.9)wind.target*=Math.exp(-dt*1.8);
-  wind.v+=(wind.target-wind.v)*Math.min(1,dt*4);
   hairStep(dt);
   // 審査員の目が玉を追う
   for(const {e,p,br} of eyes){
@@ -966,7 +1013,7 @@ document.getElementById('start').addEventListener('click',()=>{
   say('けん玉を持っている。それだけだ。',4);
 });
 // テスト・デバッグ用
-window.__kendama={wind,HAIR,hairStep,DRIFT,setKR:v=>KR=v,counts,FURI,fk,mkSetCup,ARM_DIR,handG,mk,ball,hand,input,ken,P,knee,setMode,kneeDown,kneeUp,resetBall,step,get simT(){return simT},events,done};
+window.__kendama={HARD,thr,cupT,THR_HI,wind,HAIR,hairStep,DRIFT,setKR:v=>KR=v,counts,FURI,fk,mkSetCup,ARM_DIR,handG,mk,ball,hand,input,ken,P,knee,setMode,kneeDown,kneeUp,resetBall,step,get simT(){return simT},events,done};
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
 }
 </script>
