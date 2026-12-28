@@ -38,7 +38,22 @@ body{background:#f3c99a;color:var(--ink);font:15px/1.5 "Zen Kaku Gothic New",sys
 .meter i{display:block;width:110px;height:8px;border-radius:9px;background:rgba(43,33,24,.12);overflow:hidden}
 .meter b{display:block;height:100%;width:0;background:linear-gradient(90deg,#8a7b66,var(--red));border-radius:9px}
 .meter .kg{background:linear-gradient(90deg,rgba(43,33,24,.1) 0 55%,rgba(43,33,24,.22) 55% 85%,rgba(200,40,30,.25) 85%)}
-.meter #kneeBar{background:var(--ink)}
+.meter #kneeBar{background:rgba(43,33,24,.62)}
+.meter .kg{height:12px;width:130px}
+.meter em{font-style:normal;font-weight:700;min-width:110px;text-align:center;letter-spacing:1px}
+.aid{display:flex;gap:6px;justify-content:flex-end;pointer-events:auto}
+.aid button{font:700 13px "Zen Kaku Gothic New",sans-serif;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:6px 10px;cursor:pointer;min-height:36px}
+.aid #tipsBtn{background:var(--red);color:#fff5e6;border-color:var(--red)}
+.intro.tips .card{width:min(560px,100%);max-height:calc(100vh - 32px);overflow:auto}
+.intro.tips h2{font:900 24px/1.2 "Zen Old Mincho",serif;margin:0 0 10px}
+.intro.tips h3{font-size:14px;margin:14px 0 6px;color:var(--red)}
+.intro.tips ol,.intro.tips ul.t{margin:0;padding-left:1.3em;font-size:14px;display:block;line-height:1.7}
+.intro.tips ul.t{list-style:disc}
+.intro.tips li{display:list-item}
+.intro.tips .card>button{margin-top:16px}
+.intro.tips dl{margin:0;font-size:13.5px;display:grid;grid-template-columns:auto 1fr;gap:4px 10px}
+.intro.tips dt{font-weight:700;white-space:nowrap}
+.intro.tips dd{margin:0}
 .modes{display:flex;gap:6px;pointer-events:auto;flex-wrap:wrap;justify-content:flex-end}
 .modes button,.pad button,.intro button{font:700 14px "Zen Kaku Gothic New",sans-serif;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:7px 11px;cursor:pointer;min-height:40px}
 .mkc{position:fixed;z-index:2;left:max(16px,env(safe-area-inset-left,0px));bottom:calc(70px + env(safe-area-inset-bottom,0px));text-align:left;font:900 22px/1 "Zen Old Mincho",serif;pointer-events:none;text-shadow:0 0 8px #fbecd3}
@@ -90,14 +105,16 @@ body{background:#f3c99a;color:var(--ink);font:15px/1.5 "Zen Kaku Gothic New",sys
  .logo small{display:none}
  #missions{font-size:12px;padding:6px 8px}
  .meter i{width:70px}
+ .meter .kg{width:84px}
+ .meter em{min-width:70px}
  .modes button{padding:5px 8px;font-size:13px;min-height:36px}
  .modes kbd{display:none}
  .tr{max-width:56vw}
  .tl{width:40vw}
  #missions li:not(.now){display:none}
  .hint{font-size:11.5px;max-width:56vw}
- .hint{transition:opacity .6s}
- .hint.gone{opacity:0;pointer-events:none}
+ .hint{display:none}
+ .aid button{padding:5px 8px;min-height:34px}
 }
 </style>
 </head>
@@ -111,7 +128,8 @@ body{background:#f3c99a;color:var(--ink);font:15px/1.5 "Zen Kaku Gothic New",sys
 
 <div class="hud tr">
   <div class="meter"><span>雑念</span><i><b id="nerv"></b></i></div>
-  <div class="meter"><span>ひざ</span><i class="kg"><b id="kneeBar"></b></i></div>
+  <div class="meter"><span>ひざ</span><i class="kg" id="kg"><b id="kneeBar"></b></i></div>
+  <div class="meter"><span>風</span><em id="windTxt">なし</em></div>
   <div class="modes" id="modes">
     <button data-m="0"><kbd>1</kbd>けん</button>
     <button data-m="1"><kbd>2</kbd>大皿</button>
@@ -120,12 +138,13 @@ body{background:#f3c99a;color:var(--ink);font:15px/1.5 "Zen Kaku Gothic New",sys
     <button data-m="4"><kbd>5</kbd>もしかめ</button>
     <button data-m="5"><kbd>6</kbd>ふりけん</button>
   </div>
+  <div class="aid"><button id="tipsBtn">？しくみとコツ</button><button id="guideBtn">目印 ON</button></div>
   <div class="hint" id="hint"></div>
 </div>
 
 <div id="sub" class="sub"></div>
 <div id="why" class="why"></div>
-<div class="help"><b>マウス</b> 手を動かす　<b>スペース</b> 長押し→離すで「ひざ」　<b>A / D・ホイール</b> 傾ける　<b>S</b> まっすぐ　<b>R</b> 玉を戻す　<b>5</b> もしかめ　<b>6</b> ふりけん</div>
+<div class="help"><b>マウス</b> 手を動かす　<b>スペース</b> 長押し→離すで「ひざ」　<b>A / D・ホイール</b> 傾ける　<b>S</b> まっすぐ　<b>R</b> 玉を戻す　<b>5</b> もしかめ　<b>6</b> ふりけん　<b>H</b> しくみとコツ</div>
 <div class="pad" id="pad">
   <button id="tl" aria-label="左に傾ける">↺</button>
   <button id="knee">ひざ</button>
@@ -135,6 +154,10 @@ body{background:#f3c99a;color:var(--ink);font:15px/1.5 "Zen Kaku Gothic New",sys
 
 <div id="mkc" class="mkc" hidden><b id="mkn">0</b>回<small>最高 <span id="mkb">0</span>回</small></div>
 <div id="toast" class="toast"><div class="big" id="toastBig"></div><div class="small" id="toastSmall"></div></div>
+
+<div class="intro tips" id="tips" hidden>
+  <div class="card"><div id="tipsBody"></div><button id="tipsClose">とじる（ゲームに戻る）</button></div>
+</div>
 
 <div class="intro" id="intro">
   <div class="card">
@@ -155,7 +178,7 @@ body{background:#f3c99a;color:var(--ink);font:15px/1.5 "Zen Kaku Gothic New",sys
       <li><span>戻す</span><span>玉の揺れを止めて、ぶら下げ直す</span></li>
     </ul>
     <button id="start">はじめる</button>
-    <div class="tip">コツ：玉が落ちてくる瞬間、手を少し下げて受け止める。けんは、玉の穴が真下を向いているときだけ入る。</div>
+    <div class="tip">うまくいかないときは、画面の<b>「？しくみとコツ」</b>を押すと、やり方と理由が出ます。<br>コツ：玉が落ちてくる瞬間、手を少し下げて受け止める。けんは、玉の穴が真下を向いているときだけ入る。</div>
   </div>
 </div>
 
@@ -490,7 +513,7 @@ const sfx=(()=>{
 /* ================= ナレーション・ミッション ================= */
 const subEl=document.getElementById('sub');
 let subTimer=0, lastSay=0, idleNext=14;
-const whyEl=document.getElementById('why'); let whyTimer=0;
+const whyEl=document.getElementById('why'), windEl=document.getElementById('windTxt'); let whyTimer=0;
 function why(text){whyEl.textContent=text;whyEl.classList.add('show');clearTimeout(whyTimer);whyTimer=setTimeout(()=>whyEl.classList.remove('show'),3500)}
 function say(text,dur=3.6){subEl.textContent=text;subEl.classList.add('show');subTimer=dur;lastSay=simT}
 const pick=a=>a[Math.floor(Math.random()*a.length)];
@@ -801,6 +824,12 @@ const ballTex=canvasTex(512,256,(g,w,h)=>{
   g.fillStyle=hg; g.fillRect(0,h-hp-3,w,hp+3);
   g.fillStyle='#2a0b07'; g.fillRect(0,0,w,h*0.022);
 });
+// 目印：玉が落ちてくる場所（白い輪）
+const guide={on:true};
+const guideRing=new THREE.Mesh(new THREE.RingGeometry(R*0.9,R*1.02,40),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.75,depthTest:false}));
+guideRing.renderOrder=5; guideRing.visible=false; scene.add(guideRing);
+const guideLine=new THREE.Mesh(new THREE.PlaneGeometry(0.0025,1),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.45,depthTest:false}));
+guideLine.renderOrder=5; guideLine.visible=false; scene.add(guideLine);
 const ballMesh=new THREE.Mesh(new THREE.SphereGeometry(R,48,32),new THREE.MeshStandardMaterial({map:ballTex,roughness:0.28}));
 scene.add(ballMesh);
 
@@ -822,7 +851,7 @@ function resize(){
 window.addEventListener('resize',resize); resize();
 
 const ray=new THREE.Raycaster(), ndc=new THREE.Vector2(), hitP=new THREE.Vector3(), plane=new THREE.Plane(new THREE.Vector3(0,0,1),0);
-const modesEl=document.getElementById('modes');
+const modesEl=document.querySelector('.hud.tr');
 function setTarget(x,y){
   x=clamp(x,-0.42,0.42); y=clamp(y,camY-viewHalfH+0.12,camY+viewHalfH-0.08);
   input.tx=x;input.ty=y;
@@ -871,6 +900,40 @@ function snapSpin(fullTurn,jit){
 }
 // 皿の上の玉を投げた直後に持ち替えたときは、玉が皿から離れるまで回転を待つ
 let pendingMode=-1, pendingAt=0, hintTimer=0;
+const ZONE=[[58,86],[56,88],[56,88],[90,100],[56,100],[62,100]]; // ひざゲージの「ちょうどいい」範囲（％）
+const COMMON=`<h3>画面の見かた</h3><ul class="t">
+<li><b>ひざゲージの緑</b>：スペースを押すとゲージがのびる。<b>緑のところで離す</b>と、ちょうどいい高さに上がる。手前だと低すぎ、赤だと高すぎ。</li>
+<li><b>風</b>：スペースを押している間に風が吹きはじめる。右上の「風」の矢印と、審査員の髪がなびく向きへ、玉が流される。矢印が多いほど大きく流れる。</li>
+<li><b>白い輪（目印）</b>：投げた玉が<b>落ちてくる場所</b>。輪の真下へ、皿（けん先）を運べばよい。「目印」ボタンで消せる。</li></ul>
+<h3>失敗したときの言葉</h3><dl>
+<dt>低すぎた</dt><dd>玉が皿の高さまで上がっていない。もっと長く押す（緑まで）。</dd>
+<dt>高すぎた</dt><dd>糸が伸びきって玉が引っぱられた。もっと早く離す（赤に入る前）。</dd>
+<dt>右／左へ流れた</dt><dd>風で流された玉に、手が追いついていない。白い輪の下へ手を運ぶ。</dd>
+<dt>はじかれた</dt><dd>玉が速く当たってはねた。落ちてくる瞬間に、手を少し下げて受ける。</dd>
+<dt>穴が合わなかった</dt><dd>けん先が穴からずれた。輪の真下で、手を止めて待つ。</dd></dl>`;
+const TIPS=[
+['けん（とめけん）',['<b>R</b>で玉の揺れを止める。','スペースを押し、ゲージが<b>緑</b>に入ったら離す。','白い輪の<b>真下</b>へ、けん先を運ぶ。','そこで手を止めて待つ。穴が下を向いたまま落ちてきて、刺さる。'],
+ ['玉はまっすぐ上げると、穴が<b>下を向いたまま</b>上がって落ちてくる。だから、けん先が穴の真下にあれば刺さる。','赤まで上げると、糸が伸びきって玉がガクンと引かれ、穴の向きがくずれる。だから入らない。','手を大きく動かしながら受けると、けん先が穴のふちに当たってはじかれる。']],
+['大皿',['<b>R</b>で玉の揺れを止める。','スペースを押し、ゲージが<b>緑</b>に入ったら離す。','白い輪の真下へ、左の大きい皿を運ぶ。','玉が落ちてくる瞬間、手を<b>少し下げる</b>と、やさしく乗る。','乗ったあと風が吹いたら、<b>髪がなびくのと逆</b>へ傾ける（A / D、スマホは ↺ ↻）。'],
+ ['低いと皿まで届かない。高すぎる（赤）と、速く落ちてきて皿ではねる。','乗ったあとの突風は玉を横へ押す。皿を風上へ傾けると、坂になって玉が止まる。','「5秒、無になる」は、突風を傾けて耐えるミッション。']],
+['小皿',['大皿と同じ。右の小さい皿で受ける。','皿が小さいので、白い輪の<b>ど真ん中</b>に合わせる。','落ちてくる瞬間、手を少し下げる。'],
+ ['しくみは大皿と同じ。皿が小さいぶん、ずれに弱い。','小皿のときは風で流れる量が少し大きい。早めに輪を追いかける。']],
+['中皿',['<b>R</b>で揺れを止める。','スペースを<b>最大まで</b>長押しして離す。','白い輪の真下へ、柄の底の皿を運ぶ。'],
+ ['中皿は柄の底にあって、いちばん高い場所にある。だから最大まで上げないと届かない。','中皿だけは、最大でも高すぎにならない。']],
+['もしかめ',['まず大皿に玉を乗せる（緑で離す）。','乗ったら、スペースを<b>軽くトン</b>。玉が少し浮く。','浮いている間に、皿は<b>自動で</b>中皿⇄大皿に持ち替わる。','落ちてきて乗ったら、またトン。同じリズムでくり返す。'],
+ ['トンの強さは自動で一定。長押しはいらない。','玉は少しずつ横へずれていく。手を玉の真下へ、小さく合わせ続ける。','乗る前にトンと押すと、空振りして落ちる。「コン」と乗った音を聞いてから押す。']],
+['ふりけん',['<b>R</b>で揺れを止める。','スペースを長押し（緑）して離す。玉が<b>回りながら</b>高く上がる。','白い輪の真下へ、けん先を運んで待つ。'],
+ ['玉はちょうど1回転して、落ちてくるころに穴が下を向く。','回転は毎回少しぶれる。穴が少しずれて入らないこともある（上手な人でも7割くらい）。','けん先がずれると、穴に入らず、はじかれる。']]];
+const WORLD=`<h3>日本一周（小皿→大皿→中皿→けん）</h3><ul class="t"><li>小皿に乗せる（キー3）。</li><li>乗ったらスペースを軽く押す。玉が浮いたら、すぐ次のキー（2→4→1）を押して持ち替える。</li><li>皿の上からは、強く押しても軽いトスになる。持ち替えが早すぎても、玉が離れるまで自動で待つ。</li><li>小皿→大皿は皿が反対側に回るので、手を大きく動かして白い輪を追う。</li></ul>`;
+function showTips(){
+  const [name,steps,why]=TIPS[ken.mode];
+  document.getElementById('tipsBody').innerHTML=`<h2>${name}の、しくみとコツ</h2><h3>やること</h3><ol>${steps.map(x=>`<li>${x}</li>`).join('')}</ol><h3>なぜ、そうなるのか</h3><ul class="t">${why.map(x=>`<li>${x}</li>`).join('')}</ul>${COMMON}${ken.mode<=3?WORLD:''}`;
+  document.getElementById('tips').hidden=false; tipsWasRunning=running; running=false;
+}
+let tipsWasRunning=false;
+document.getElementById('tipsBtn').addEventListener('click',e=>{showTips();e.currentTarget.blur()});
+document.getElementById('tipsClose').addEventListener('click',()=>{document.getElementById('tips').hidden=true;running=tipsWasRunning;last=performance.now()});
+document.getElementById('guideBtn').addEventListener('click',e=>{guide.on=!guide.on;e.currentTarget.textContent='目印 '+(guide.on?'ON':'OFF');e.currentTarget.blur()});
 function setMode(i){
   const onCup=ball.state==='free'&&!ball.ghost&&CUPS.some(c=>simT-(lastTouch[c.id]??-9)<0.05);
   if(i!==4&&i!==5&&ken.mode!==4&&knee.pullT>=0&&knee.pullT<0.3&&onCup){pendingMode=i;pendingAt=simT;return}
@@ -878,6 +941,7 @@ function setMode(i){
   const airborne=ball.state==='free'&&!ball.ghost&&ball.y>P.hy+0.04&&ken.mode!==0&&ken.mode!==5;
   mk.on=i===4; mk.cup='big'; mk.switchAt=-1; mk.count=0; mk.counted=true; mkUI(false);
   document.getElementById('hint').textContent=i===4?HINTS_MK:i===5?HINTS_FK:HINTS[i];
+  {const [a,b]=ZONE[i]; document.getElementById('kg').style.background=`linear-gradient(90deg,rgba(43,33,24,.1) 0 ${a}%,#7fc46a ${a}% ${b}%,rgba(200,40,30,.45) ${b}%)`}
   // せまい画面では、コツは数秒で消える（けん玉が隠れないように）。持ち方ボタンを押すとまた出る
   {const h=document.getElementById('hint');h.classList.remove('gone');clearTimeout(hintTimer);hintTimer=setTimeout(()=>h.classList.add('gone'),7000)}
   ken.mode=i; ken.modeTarget=ken.modeAng+wrap(MODES[i].ang-ken.modeAng); ken.tiltT=0;
@@ -902,6 +966,8 @@ window.addEventListener('keydown',e=>{
   else if(k==='d'||k==='arrowright')input.right=true;
   else if(k==='s'||k==='arrowdown')ken.tiltT=0;
   else if(k==='r')resetBall();
+  else if(k==='h'||k==='?')showTips();
+  else if(k==='g')document.getElementById('guideBtn').click();
   else if('123456'.includes(k)&&k)setMode(+k-1);
 });
 window.addEventListener('keyup',e=>{
@@ -965,6 +1031,19 @@ function render(dt){
   const tan=curve.getTangent(0.1); cuff.position.copy(curve.getPoint(0.1)); cuff.quaternion.setFromUnitVectors(up,tan);
   // 風：ためている間に吹き始め、投げた少しあとに弱まる
   hairStep(dt);
+  // 風の表示
+  {const w=Math.abs(wind.h)>0.05?wind.h:wind.v, n=Math.abs(w)<0.12?0:Math.abs(w)<0.55?1:Math.abs(w)<0.8?2:3;
+   const t=n===0?'なし':(w>0?'→':'←').repeat(n)+(w>0?' 右へ':' 左へ'); if(windEl.textContent!==t)windEl.textContent=t}
+  // 目印：投げた玉が、的の高さまで落ちてくる場所
+  {let show=false;
+   if(guide.on&&thr.on&&ball.state==='free'&&thr.mode!==4){
+     const tw=toW(thr.mode===0||thr.mode===5?SPK_T:CUPS[thr.mode-1].P), yT=tw.y+R, D=ball.vy*ball.vy+2*G*(ball.y-yT);
+     if(D>0&&(ball.vy>0||ball.y>yT)&&simT-thr.t>0.08){
+       const T=(ball.vy+Math.sqrt(D))/G, x=ball.x+ball.vx*T;
+       guideRing.position.set(x,yT,0.001); guideLine.position.set(x,yT-0.5-R,0.001); show=true;
+     }
+   }
+   guideRing.visible=guideLine.visible=show}
   // 審査員の目が玉を追う
   for(const {e,p,br} of eyes){
     e.getWorldPosition(tmp); tmp2.set(ball.x,ball.y,0).sub(tmp).normalize();
@@ -1009,6 +1088,7 @@ window.claude?.hot?.snapshot?.(()=>({done:[...done]}));
 document.getElementById('start').addEventListener('click',()=>{
   sfx.init(); document.getElementById('intro').hidden=true; running=true; last=performance.now();
   // 開始時、手はマウスの位置から静かに始まる（ボタンを押した位置へ急に動いて玉が暴れないように）
+  if(matchMedia('(pointer:coarse)').matches)setTarget(0,0.03); // スマホは表示に隠れない高さから
   Object.assign(hand,{x:input.tx,y:input.ty,vx:0,vy:0}); Object.assign(P,{hx:hand.x,hy:hand.y,vx:0,vy:0,om:0}); resetBall(); setMode(ken.mode);
   say('けん玉を持っている。それだけだ。',4);
 });
